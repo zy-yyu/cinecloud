@@ -386,7 +386,7 @@ async function main() {
         assigneeId: employees[idx % employees.length].empId,
         creatorId: employees[0].empId,
         planTime: open ? new Date(Date.now() + (idx + 1) * 3_600_000) : dayOffset(idx - 2, 10),
-        finishTime: wo.woStatus >= 2 ? dayOffset(idx - 2, 15) : null,
+        finishTime: wo.woStatus >= 2 ? new Date(dayOffset(-idx).getTime() + 5 * 3_600_000) : null,
         createTime: dayOffset(-idx),
       },
     });

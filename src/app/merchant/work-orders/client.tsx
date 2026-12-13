@@ -18,6 +18,7 @@ type WorkOrder = {
   evidence: string;
   score: number;
   createTime: string;
+  durationHours: number | null;
 };
 
 const STATUS: Record<number, string> = { 0: "待接单", 1: "处理中", 2: "待审核", 3: "已超时", 4: "已闭环" };
@@ -84,6 +85,7 @@ export default function WorkOrdersPage() {
                     <th className="py-2">负责人</th>
                     <th className="py-2">状态</th>
                     <th className="py-2">计划时间</th>
+                    <th className="py-2">处理时长</th>
                     <th className="py-2">证据</th>
                     <th className="py-2">操作</th>
                   </tr>
@@ -96,6 +98,7 @@ export default function WorkOrdersPage() {
                       <td className="py-2 text-muted">{order.assignee || "未指派"}</td>
                       <td className="py-2"><Badge tone={order.woStatus}>{STATUS[order.woStatus] ?? order.woStatus}</Badge></td>
                       <td className="py-2 text-muted">{when(order.planTime)}</td>
+                      <td className="py-2 text-muted">{order.durationHours === null ? "-" : `${order.durationHours} 小时`}</td>
                       <td className="py-2">
                         {order.evidence?.startsWith("/api/files/") ? (
                           // eslint-disable-next-line @next/next/no-img-element

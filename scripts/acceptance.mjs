@@ -281,6 +281,12 @@ if (pending) {
   check("T44", "提交后转待审核", submit.code === 0);
   const reject = await call(`/api/staff/work-orders/${pending.woId}/review`, { method: "POST", token: merchant.token, body: { pass: false } });
   check("T45", "驳回退回处理中", reject.code === 0);
+  const resubmit = await call(`/api/staff/work-orders/${pending.woId}/submit`, { method: "POST", token: staff.token, body: { evidence: "整改后重新提交", score: 5 } });
+  const passReview = await call(`/api/staff/work-orders/${pending.woId}/review`, { method: "POST", token: merchant.token, body: { pass: true } });
+  const woList = await call("/api/merchant/work-orders", { token: merchant.token, query: { cinemaId: merchant.cinemaId } });
+  const closed = (woList.data.list ?? []).find((row) => row.woId === pending.woId);
+  check("T48", "重新提交并复核通过后工单闭环", resubmit.code === 0 && passReview.code === 0 && closed?.woStatus === 4);
+  check("T49", "闭环工单有处理时长", typeof closed?.durationHours === "number" && closed.durationHours >= 0);
 } else {
   check("T43", "接单", false, "没有待接单工单");
 }

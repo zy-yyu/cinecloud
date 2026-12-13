@@ -35,6 +35,10 @@ export async function GET(req: NextRequest) {
         evidence: order.evidence,
         score: order.score,
         createTime: order.createTime,
+        durationHours:
+          order.finishTime && order.createTime
+            ? Math.round(((order.finishTime.getTime() - order.createTime.getTime()) / 3600_000) * 10) / 10
+            : null,
       })),
     });
   });
