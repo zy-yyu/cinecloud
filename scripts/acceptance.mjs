@@ -291,6 +291,28 @@ if (pending) {
   check("T43", "接单", false, "没有待接单工单");
 }
 
+console.log("== M7 账目流水 ==");
+const snackProducts = await call("/api/concession/products", { query: { cinemaId: merchant.cinemaId } });
+if (snackProducts.data?.length > 0) {
+  const product = snackProducts.data[0];
+  const restock = await call(`/api/merchant/concession/products/${product.productId}/restock`, { method: "POST", token: merchant.token, body: { quantity: 5 } });
+  const stockLogs = await call("/api/merchant/concession/stock-logs", { token: merchant.token, query: { cinemaId: merchant.cinemaId, productId: product.productId } });
+  const latest = stockLogs.data?.list?.[0];
+  check("T50", "补货写入库存流水", restock.code === 0 && latest?.changeType === 1 && latest?.quantity === 5 && latest?.productName === product.name);
+} else {
+  check("T50", "补货写入库存流水", false, "没有卖品");
+}
+
+const beforeBalance = await call("/api/member/profile", { token: audience.token });
+const recharge = await call("/api/member/recharge", { method: "POST", token: audience.token, body: { amount: 50 } });
+const balanceLogs = await call("/api/member/balance-logs", { token: audience.token, query: { pageNo: 1, pageSize: 1 } });
+const latestBalance = balanceLogs.data?.list?.[0];
+check(
+  "T51",
+  "充值写入储值流水",
+  recharge.code === 0 && latestBalance?.amount === 50 && latestBalance?.remark === "账户充值" && recharge.data.balance === Number(beforeBalance.data.member.balance) + 50,
+);
+
 console.log(`\n结果：${pass} 通过 / ${failed.length} 失败`);
 if (failed.length > 0) console.log("未通过：", failed.join(", "));
 process.exit(failed.length === 0 ? 0 : 1);

@@ -11,10 +11,12 @@ export async function GET(req: NextRequest) {
     const cinemaId = queryInt(req, "cinemaId");
     if (!cinemaId) throw badRequest("cinemaId 不能为空");
 
+    const status = queryInt(req, "status");
+    const where = { cinemaId, ...(status !== undefined ? { woStatus: status } : {}) };
     const { pageNo, pageSize, skip, take } = paging(req, 20);
     const [total, orders] = await Promise.all([
-      prisma.workOrder.count({ where: { cinemaId } }),
-      prisma.workOrder.findMany({ where: { cinemaId }, orderBy: [{ woStatus: "asc" }, { createTime: "desc" }], skip, take }),
+      prisma.workOrder.count({ where }),
+      prisma.workOrder.findMany({ where, orderBy: [{ woStatus: "asc" }, { createTime: "desc" }], skip, take }),
     ]);
     const employees = await prisma.employee.findMany();
     const nameOf = new Map(employees.map((employee) => [employee.empId, employee.name]));

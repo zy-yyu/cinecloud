@@ -29,6 +29,7 @@ export default function WorkOrdersPage() {
   const [orders, setOrders] = useState<WorkOrder[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+  const [status, setStatus] = useState<number | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -38,7 +39,7 @@ export default function WorkOrdersPage() {
     setLoading(true);
     setError(null);
     try {
-      const result = await api<{ total: number; list: WorkOrder[] }>("/api/merchant/work-orders", { query: { cinemaId, pageNo: page, pageSize: 20 } });
+      const result = await api<{ total: number; list: WorkOrder[] }>("/api/merchant/work-orders", { query: { cinemaId, status, pageNo: page, pageSize: 20 } });
       setOrders(result.list);
       setTotal(result.total);
     } catch (err) {
@@ -46,7 +47,7 @@ export default function WorkOrdersPage() {
     } finally {
       setLoading(false);
     }
-  }, [cinemaId, page]);
+  }, [cinemaId, page, status]);
 
   useEffect(() => {
     if (session) void load();
@@ -73,6 +74,29 @@ export default function WorkOrdersPage() {
         {loading ? <Loading /> : null}
         {error ? <ErrorBox message={error} onRetry={load} /> : null}
         {!loading && orders.length === 0 ? <Empty title="还没有工单" hint="卖品库存告警会自动生成补货工单" /> : null}
+
+        <Card className="flex flex-wrap items-center gap-2">
+          {[
+            { value: undefined, label: "全部" },
+            { value: 0, label: "待接单" },
+            { value: 1, label: "处理中" },
+            { value: 2, label: "待审核" },
+            { value: 3, label: "已超时" },
+            { value: 4, label: "已闭环" },
+          ].map((item) => (
+            <button
+              key={String(item.value)}
+              type="button"
+              onClick={() => {
+                setStatus(item.value);
+                setPage(1);
+              }}
+              className={`min-h-9 rounded-xl px-3 text-xs ${status === item.value ? "bg-brand text-white" : "bg-surface text-muted"}`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </Card>
 
         {orders.length > 0 ? (
           <Card>

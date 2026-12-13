@@ -20,6 +20,8 @@ const filters = [
   { value: "0", label: "待支付" },
   { value: "2", label: "已出票" },
   { value: "4", label: "已退款" },
+  { value: "5", label: "已关闭" },
+  { value: "6", label: "已改签" },
 ];
 
 export default function OrdersPage() {
