@@ -14,6 +14,7 @@ type Dashboard = {
   totalSeats: number;
   occupancy: number;
   boxOffice: number;
+  weekly: { date: string; amount: number }[];
   abnormalOrders: number;
   screenings: { screeningId: number; title: string; hallName: string; startTime: string; soldCount: number; totalSeat: number; status: number }[];
   hourly: { hour: number; orders: number; amount: number }[];
@@ -106,6 +107,18 @@ export default function MerchantDashboard() {
             <Stat label="今日票房" value={`¥${yuan(data.boxOffice)}`} tone="brand" />
             <Stat label="异常退改" value={data.abnormalOrders} tone={data.abnormalOrders > 0 ? "warn" : "default"} />
           </div>
+
+          <Card>
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="text-sm font-semibold">近 7 日票房</h2>
+              <span className="font-mono text-sm text-brand">¥{yuan(data.weekly.reduce((sum, row) => sum + row.amount, 0))}</span>
+            </div>
+            <Sparkline points={data.weekly.map((row) => row.amount)} className="h-16" />
+            <div className="mt-1 flex justify-between text-[10px] text-muted">
+              <span>{data.weekly[0]?.date}</span>
+              <span>{data.weekly[data.weekly.length - 1]?.date}</span>
+            </div>
+          </Card>
 
           <div className="grid gap-4 xl:grid-cols-3">
             <Card className="xl:col-span-2">

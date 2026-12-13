@@ -47,12 +47,32 @@ export async function GET(req: NextRequest) {
       where: { applyTime: { gte: new Date(Date.now() - 3600_000) } },
     });
 
+    // 最近 7 天票房（含今天），给看板画趋势线
+    const weekStart = new Date(dayStart);
+    weekStart.setDate(weekStart.getDate() - 6);
+    const weekOrders = await prisma.ticketOrder.findMany({
+      where: { cinemaId, payStatus: 1, createTime: { gte: weekStart } },
+      select: { createTime: true, payableAmount: true },
+    });
+    const weeklyMap = new Map<string, number>();
+    for (let i = 0; i < 7; i += 1) {
+      const d = new Date(weekStart);
+      d.setDate(d.getDate() + i);
+      weeklyMap.set(`${d.getMonth() + 1}/${d.getDate()}`, 0);
+    }
+    for (const order of weekOrders) {
+      const key = `${order.createTime!.getMonth() + 1}/${order.createTime!.getDate()}`;
+      weeklyMap.set(key, Math.round(((weeklyMap.get(key) ?? 0) + Number(order.payableAmount ?? 0)) * 100) / 100);
+    }
+    const weekly = [...weeklyMap.entries()].map(([date, amount]) => ({ date, amount }));
+
     return ok({
       todayScreenings: screenings.length,
       soldSeats,
       totalSeats,
       occupancy: totalSeats === 0 ? 0 : Math.round((soldSeats / totalSeats) * 1000) / 10,
       boxOffice: Math.round(boxOffice * 100) / 100,
+      weekly,
       abnormalOrders: abnormalRefunds,
       screenings: screenings.map((item) => ({
         screeningId: item.screeningId,
