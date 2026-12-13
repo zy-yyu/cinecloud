@@ -6,6 +6,7 @@ import { readJson } from "@/lib/api/http";
 import { memberOf } from "@/lib/api/member";
 import { md5Check, qrUuid, ticketNoOf, validWindow } from "@/lib/rules/ticket";
 import { earnedPoints } from "@/lib/rules/pricing";
+import { levelIndexForSpend } from "@/lib/rules/member";
 
 /** POST /api/orders/{orderNo}/pay —— 模拟支付成功，同事务出票 */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ orderNo: string }> }) {
@@ -102,6 +103,17 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ orderNo: s
         });
       } else {
         await tx.member.update({ where: { memberId: member.memberId }, data: { totalSpend: { increment: Number(order.payableAmount ?? 0) } } });
+      }
+
+      // 累计消费达标自动升级（只升不降）
+      const newSpend = Number(member.totalSpend ?? 0) + Number(order.payableAmount ?? 0);
+      const levels = await tx.memberLevel.findMany({ orderBy: { levelId: "asc" } });
+      const targetLevel = levels[levelIndexForSpend(newSpend)];
+      if (targetLevel && targetLevel.levelId !== member.levelId) {
+        await tx.member.update({ where: { memberId: member.memberId }, data: { levelId: targetLevel.levelId } });
+        await tx.pointLog.create({
+          data: { memberId: member.memberId, changeType: 3, points: 0, bizNo: orderNo, remark: `升级为${targetLevel.levelName}` },
+        });
       }
 
       return { payChannel: body.payChannel ?? "WECHAT", payTime: now };

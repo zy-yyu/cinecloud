@@ -126,7 +126,7 @@ export default function AudienceHome() {
           {films.filter((film) => category === "全部" || film.category.startsWith(category)).map((film) => (
             <Link key={film.filmId} href={`/audience/films/${film.filmId}`} className="overflow-hidden rounded-2xl bg-white shadow-sm">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={film.poster} alt={film.title} className="h-48 w-full object-cover" />
+              <img src={film.poster} alt={film.title} loading="lazy" decoding="async" className="h-48 w-full object-cover" />
               <div className="p-3">
                 <p className="truncate text-sm font-semibold">{film.title}</p>
                 <p className="mt-1 flex items-center justify-between text-xs text-muted">
