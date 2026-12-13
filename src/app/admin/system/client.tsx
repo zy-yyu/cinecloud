@@ -30,6 +30,15 @@ export default function SystemPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const verifyCoupon = useCallback(async (couponId: number) => {
+    try {
+      await api(`/api/admin/coupons/${couponId}/verify`, { method: "POST" });
+      setCoupons(await api<Coupon[]>("/api/admin/coupons"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "核销失败");
+    }
+  }, []);
+
   const load = useCallback(async (key: TabKey) => {
     setLoading(true);
     setError(null);
@@ -139,7 +148,12 @@ export default function SystemPage() {
               <div key={coupon.coupon_id} className="flex items-center justify-between border-b border-line py-2 text-xs last:border-0">
                 <span>{coupon.coupon_name}</span>
                 <span className="text-muted">{coupon.nickname || "-"}</span>
-                <Badge tone={coupon.use_status === 1 ? "4" : "2"}>{coupon.use_status === 1 ? "已使用" : "未使用"}</Badge>
+                <div className="flex items-center gap-2">
+                  <Badge tone={coupon.use_status === 1 ? "4" : "2"}>{coupon.use_status === 1 ? "已使用" : "未使用"}</Badge>
+                  {coupon.use_status === 0 ? (
+                    <button type="button" className="text-brand" onClick={() => verifyCoupon(coupon.coupon_id)}>核销</button>
+                  ) : null}
+                </div>
               </div>
             ))}
           </Card>

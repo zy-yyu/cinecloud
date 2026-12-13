@@ -43,6 +43,17 @@ export default function OrdersPage() {
     void load(status);
   }, [status, load]);
 
+  // 切回页面或每 30 秒刷新一次，支付/退票后状态不会停在旧值
+  useEffect(() => {
+    const refresh = () => void load(status);
+    const timer = setInterval(refresh, 30_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [status, load]);
+
   return (
     <H5Shell>
       <H5Header title="我的订单" />

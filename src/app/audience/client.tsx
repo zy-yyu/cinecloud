@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, getSession } from "@/lib/client";
 import { H5Shell } from "@/components/h5";
@@ -15,6 +15,7 @@ export default function AudienceHome() {
   const [films, setFilms] = useState<Film[]>([]);
   const [keyword, setKeyword] = useState("");
   const [category, setCategory] = useState("全部");
+  const keywordReady = useRef(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,6 +32,16 @@ export default function AudienceHome() {
       setLoading(false);
     }
   }, []);
+
+  // 输入关键词 300ms 后再查，避免每敲一个字打一次接口
+  useEffect(() => {
+    if (!keywordReady.current) {
+      keywordReady.current = true;
+      return;
+    }
+    const timer = setTimeout(() => void load(cinemaId, keyword), 300);
+    return () => clearTimeout(timer);
+  }, [keyword, cinemaId, load]);
 
   useEffect(() => {
     let alive = true;
@@ -87,10 +98,7 @@ export default function AudienceHome() {
           className="mt-3 w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-sm text-white placeholder:text-white/40 outline-none"
           placeholder="搜索影片名称"
           value={keyword}
-          onChange={(event) => {
-            setKeyword(event.target.value);
-            void load(cinemaId, event.target.value);
-          }}
+          onChange={(event) => setKeyword(event.target.value)}
         />
       </div>
 
