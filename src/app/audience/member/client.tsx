@@ -24,6 +24,7 @@ export default function MemberPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [recharge, setRecharge] = useState(100);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -52,6 +53,16 @@ export default function MemberPage() {
     }
     void load();
   }, [load, router]);
+
+  async function doRecharge() {
+    try {
+      const result = await api<{ balance: number }>("/api/member/recharge", { method: "POST", body: JSON.stringify({ amount: recharge }) });
+      setToast(`充值成功，当前余额 ¥${result.balance.toFixed(2)}`);
+      void load();
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "充值失败");
+    }
+  }
 
   async function exchange() {
     try {
@@ -101,6 +112,30 @@ export default function MemberPage() {
                 </div>
               </div>
             </div>
+
+            <Card className="space-y-2">
+              <p className="text-sm font-semibold">储值卡充值</p>
+              <p className="text-xs text-muted">演示环境为模拟到账，接入支付后走真实扣款</p>
+              <div className="flex gap-2">
+                {[100, 200, 500].map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setRecharge(value)}
+                    className={`min-h-10 flex-1 rounded-xl text-xs ${recharge === value ? "bg-brand text-white" : "bg-surface text-muted"}`}
+                  >
+                    ¥{value}
+                  </button>
+                ))}
+                <input
+                  type="number"
+                  className="w-24 rounded-xl border border-line px-2 text-right text-sm"
+                  value={recharge}
+                  onChange={(event) => setRecharge(Number(event.target.value))}
+                />
+              </div>
+              <Button onClick={doRecharge}>充值 ¥{recharge}</Button>
+            </Card>
 
             <Card className="space-y-2">
               <p className="text-sm font-semibold">积分兑换影票券</p>

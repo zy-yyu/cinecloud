@@ -28,6 +28,7 @@ export default function SystemPage() {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [topup, setTopup] = useState<Record<number, { tickets: string; amount: string }>>({});
+  const [statement, setStatement] = useState<{ channel: { name: string; balance: number; prepaidTickets: number }; topups: { time: string; amount: number; tickets: number; operator: string }[]; totalAmount: number; totalTickets: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,6 +45,14 @@ export default function SystemPage() {
       setError(err instanceof Error ? err.message : "充值失败");
     }
   }, [topup]);
+
+  const loadStatement = useCallback(async (channelId: number) => {
+    try {
+      setStatement(await api(`/api/admin/channels/${channelId}/statement`));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "对账加载失败");
+    }
+  }, []);
 
   const verifyCoupon = useCallback(async (couponId: number) => {
     try {
@@ -144,6 +153,27 @@ export default function SystemPage() {
           <Card>
             <h2 className="mb-3 text-sm font-semibold">分销渠道</h2>
             {channels.length === 0 ? <Empty title="暂无渠道" hint="本期分销端只保留接口" /> : null}
+            {statement ? (
+              <div className="mb-3 rounded-xl border border-line bg-surface/60 p-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <p className="font-medium">{statement.channel.name} 对账</p>
+                  <button type="button" className="text-muted" onClick={() => setStatement(null)}>关闭</button>
+                </div>
+                <p className="mt-1 text-muted">
+                  累计充值 ¥{statement.totalAmount.toFixed(2)} / {statement.totalTickets} 张 · 当前余额 ¥{statement.channel.balance.toFixed(2)} · 预付票 {statement.channel.prepaidTickets} 张
+                </p>
+                <div className="mt-2 space-y-1">
+                  {statement.topups.length === 0 ? <p className="text-muted">暂无充值记录</p> : null}
+                  {statement.topups.map((row, index) => (
+                    <div key={index} className="flex justify-between">
+                      <span className="text-muted">{row.time?.toString().slice(0, 16).replace("T", " ")} {row.operator}</span>
+                      <span className="font-mono">+¥{row.amount.toFixed(2)} / +{row.tickets} 张</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
             {channels.map((channel) => {
               const draft = topup[channel.channelId] ?? { tickets: "", amount: "" };
               return (
@@ -165,6 +195,7 @@ export default function SystemPage() {
                     onChange={(event) => setTopup({ ...topup, [channel.channelId]: { ...draft, amount: event.target.value } })}
                   />
                   <button type="button" className="text-brand" onClick={() => doTopup(channel.channelId)}>充值</button>
+                  <button type="button" className="text-muted" onClick={() => loadStatement(channel.channelId)}>对账</button>
                 </div>
               );
             })}
