@@ -629,3 +629,15 @@ model StockLog {
   @@index([productId])
   @@map("biz_stock_log")
 }
+
+model PriceLog {
+  logId Int @id @default(autoincrement()) @map("log_id")
+  screeningId Int @map("screening_id")
+  oldPrice Decimal @db.Decimal(10, 2) @map("old_price")
+  newPrice Decimal @db.Decimal(10, 2) @map("new_price")
+  operatorId Int? @map("operator_id")
+  createTime DateTime? @default(now()) @map("create_time")
+
+  @@index([screeningId])
+  @@map("biz_price_log")
+}

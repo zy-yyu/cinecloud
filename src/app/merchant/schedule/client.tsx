@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { localDate } from "@/lib/time";
-import { api, when } from "@/lib/client";
+import { api, when, yuan } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
 import { merchantNav } from "@/app/merchant/nav";
 import { Button, Card, Empty, ErrorBox, Loading, Toast, Badge } from "@/components/ui";
@@ -40,6 +40,7 @@ export default function SchedulePage() {
   const [toast, setToast] = useState<string | null>(null);
   const [prices, setPrices] = useState<Record<number, string>>({});
   const [hallFilter, setHallFilter] = useState("all");
+  const [priceLogs, setPriceLogs] = useState<{ logId: number; title: string; oldPrice: number; newPrice: number; operator: string; createTime: string }[]>([]);
   const halls = [...new Set(rows.map((row) => row.hallName))];
   const visibleRows = hallFilter === "all" ? rows : rows.filter((row) => row.hallName === hallFilter);
 
@@ -50,6 +51,7 @@ export default function SchedulePage() {
       const list = await api<Row[]>("/api/merchant/schedule", { query: { cinemaId, date } });
       setPrices(Object.fromEntries(list.map((row) => [row.screeningId, String(row.basePrice ?? "")])));
       const now = Date.now();
+      setPriceLogs(await api<typeof priceLogs>("/api/merchant/price-logs", { query: { cinemaId } }));
       setRows(list.map((row) => ({ ...row, cancellable: row.status === 1 && new Date(row.startTime).getTime() > now })));
     } catch (err) {
       setError(err instanceof Error ? err.message : "排片加载失败");
@@ -215,6 +217,22 @@ export default function SchedulePage() {
                       </span>
                     ))}
                   </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        ) : null}
+
+        {priceLogs.length > 0 ? (
+          <Card>
+            <h2 className="mb-3 text-sm font-semibold">最近改价</h2>
+            <div className="space-y-1.5">
+              {priceLogs.map((log) => (
+                <div key={log.logId} className="flex items-center justify-between text-xs">
+                  <span className="text-muted">{when(log.createTime)} · {log.title} · {log.operator}</span>
+                  <span className="font-mono">
+                    ¥{yuan(log.oldPrice)} → <span className="text-brand">¥{yuan(log.newPrice)}</span>
+                  </span>
                 </div>
               ))}
             </div>

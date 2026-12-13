@@ -36,6 +36,14 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ screeningI
           data: { price: seatPrice(basePrice, seat.seatType ?? 1, screening.startTime) },
         });
       }
+      await tx.priceLog.create({
+        data: {
+          screeningId: screening.screeningId,
+          oldPrice: screening.basePrice ?? 0,
+          newPrice: basePrice,
+          operatorId: payload.userId,
+        },
+      });
       const operator = await tx.sysUser.findUnique({ where: { userId: payload.userId } });
       await tx.sysOperationLog.create({
         data: {

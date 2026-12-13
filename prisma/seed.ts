@@ -23,7 +23,7 @@ async function main() {
     "concessionItem", "concessionOrder", "stockLog", "concessionProduct",
     "coupon", "couponTemplate", "allianceMerchant", "pointLog", "balanceLog", "message", "member", "memberLevel",
     "refund", "changeOrder", "gateLog", "gateDevice", "ticket", "seatLock", "payment", "orderItem", "ticketOrder",
-    "screeningSeat", "screening", "schedulePlan", "pricingRule", "filmVersion", "film",
+    "priceLog", "screeningSeat", "screening", "schedulePlan", "pricingRule", "filmVersion", "film",
     "hallSeat", "cinemaHall", "cinema",
   ] as const;
   for (const model of tables) {
@@ -452,6 +452,23 @@ async function main() {
     const roleCode = user.userType === 1 ? "AUDIENCE" : user.userType === 2 ? "MERCHANT" : user.userType === 3 ? "STAFF" : "ADMIN";
     const role = roleRows.find((r) => r.roleCode === roleCode);
     if (role) await prisma.sysUserRole.create({ data: { userId: created.userId, roleId: role.roleId } });
+  }
+
+  const merchantUser = await prisma.sysUser.findFirst({ where: { userType: 2 } });
+  const merchantUserId = merchantUser?.userId ?? null;
+
+  // 改价记录样例
+  const futureScreenings = await prisma.screening.findMany({ where: { cinemaId: cinema1.cinemaId }, orderBy: { startTime: "asc" }, take: 2 });
+  for (const [index, screening] of futureScreenings.entries()) {
+    await prisma.priceLog.create({
+      data: {
+        screeningId: screening.screeningId,
+        oldPrice: Number(screening.basePrice ?? 45) - 5,
+        newPrice: Number(screening.basePrice ?? 45),
+        operatorId: merchantUserId,
+        createTime: dayOffset(-(index + 1), 18),
+      },
+    });
   }
 
   await prisma.sysOperationLog.create({ data: { userId: 1, userName: "系统", module: "system", action: "初始化演示数据", ip: "127.0.0.1", result: 1, createTime: dayOffset(0) } });

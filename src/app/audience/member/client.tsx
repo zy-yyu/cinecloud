@@ -32,6 +32,9 @@ export default function MemberPage() {
   const [pointLogs, setPointLogs] = useState<{ points: number; changeType: number; remark: string; createTime: string }[]>([]);
   const [pointTotal, setPointTotal] = useState(0);
   const [pointPage, setPointPage] = useState(1);
+  const [balanceLogs, setBalanceLogs] = useState<{ amount: number; changeType: number; remark: string; createTime: string }[]>([]);
+  const [balanceTotal, setBalanceTotal] = useState(0);
+  const [balancePage, setBalancePage] = useState(1);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -47,6 +50,11 @@ export default function MemberPage() {
       });
       setPointLogs(points.list);
       setPointTotal(points.total);
+      const balances = await api<{ total: number; list: { amount: number; changeType: number; remark: string; createTime: string }[] }>("/api/member/balance-logs", {
+        query: { pageNo: 1, pageSize: 10 },
+      });
+      setBalanceLogs(balances.list);
+      setBalanceTotal(balances.total);
       setProfile({
         ...data,
         coupons: data.coupons.map((coupon) => ({
@@ -76,6 +84,19 @@ export default function MemberPage() {
       void load();
     } catch (err) {
       setToast(err instanceof Error ? err.message : "充值失败");
+    }
+  }
+
+  async function loadMoreBalance() {
+    try {
+      const next = await api<{ total: number; list: { amount: number; changeType: number; remark: string; createTime: string }[] }>("/api/member/balance-logs", {
+        query: { pageNo: balancePage + 1, pageSize: 10 },
+      });
+      setBalanceLogs([...balanceLogs, ...next.list]);
+      setBalanceTotal(next.total);
+      setBalancePage(balancePage + 1);
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "加载失败");
     }
   }
 
@@ -239,13 +260,18 @@ export default function MemberPage() {
             <Card>
               <p className="text-sm font-semibold">储值明细</p>
               <div className="mt-2 space-y-2">
-                {profile.balanceLogs.length === 0 ? <p className="text-xs text-muted">暂无储值记录</p> : null}
-                {profile.balanceLogs.map((log, index) => (
+                {balanceLogs.length === 0 ? <p className="text-xs text-muted">暂无储值记录</p> : null}
+                {balanceLogs.map((log, index) => (
                   <div key={index} className="flex items-center justify-between text-xs">
                     <span className="text-muted">{log.remark} · {when(log.createTime)}</span>
                     <span className={log.amount > 0 ? "text-emerald-600" : "text-rose-600"}>{log.amount > 0 ? "+" : ""}¥{Math.abs(log.amount).toFixed(2)}</span>
                   </div>
                 ))}
+                {balanceLogs.length < balanceTotal ? (
+                  <button type="button" className="w-full text-center text-xs text-brand" onClick={loadMoreBalance}>
+                    加载更多（{balanceLogs.length}/{balanceTotal}）
+                  </button>
+                ) : null}
               </div>
             </Card>
 
