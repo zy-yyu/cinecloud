@@ -1,0 +1,534 @@
+// 云枢 NexBase 数据模型
+// 约定：表名与列名统一 snake_case，通过 @map / @@map 显式映射。
+// 所有租户级业务表都带 tenantId，隔离由应用层与索引共同保证。
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+  PENDING
+}
+
+enum DataScope {
+  ALL
+  DEPARTMENT
+  DEPARTMENT_AND_CHILDREN
+  SELF
+}
+
+enum PermissionType {
+  MENU
+  BUTTON
+  API
+}
+
+model Tenant {
+  id           String       @id @default(cuid())
+  code         String       @unique
+  name         String
+  status       TenantStatus @default(ACTIVE)
+  plan         String       @default("free")
+  contactName  String?      @map("contact_name")
+  contactPhone String?      @map("contact_phone")
+  expiresAt    DateTime?    @map("expires_at")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  users               User[]
+  departments         Department[]
+  roles               Role[]
+  auditLogs           AuditLog[]
+  formDefinitions     FormDefinition[]
+  workflowDefinitions WorkflowDefinition[]
+  workflowInstances   WorkflowInstance[]
+  serviceItems        ServiceItem[]
+  knowledgeDocuments  KnowledgeDocument[]
+  attachments         Attachment[]
+  notifications       Notification[]
+  dictionaries        Dictionary[]
+
+  @@map("tenants")
+}
+
+model User {
+  id           String     @id @default(cuid())
+  tenantId     String     @map("tenant_id")
+  email        String
+  phone        String?
+  name         String
+  passwordHash String     @map("password_hash")
+  status       UserStatus @default(ACTIVE)
+  departmentId String?    @map("department_id")
+  lastLoginAt  DateTime?  @map("last_login_at")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  department Department? @relation(fields: [departmentId], references: [id])
+  roles      UserRole[]
+  auditLogs  AuditLog[]
+  sessions   Session[]
+  passwordResetTokens PasswordResetToken[]
+  attachments Attachment[]
+  notifications Notification[]
+
+  notificationPreferences NotificationPreference[]
+
+  initiatedWorkflows WorkflowInstance[] @relation("Initiator")
+  assignedTasks      WorkflowTask[]
+  workflowLogs       WorkflowLog[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId, departmentId])
+  @@map("users")
+}
+
+model Department {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  parentId  String?  @map("parent_id")
+  name      String
+  code      String
+  sort      Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent   Department?  @relation("DepartmentTree", fields: [parentId], references: [id])
+  children Department[] @relation("DepartmentTree")
+  users    User[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, parentId])
+  @@map("departments")
+}
+
+model Role {
+  id          String    @id @default(cuid())
+  tenantId    String    @map("tenant_id")
+  code        String
+  name        String
+  description String?
+  dataScope   DataScope @default(SELF) @map("data_scope")
+  isSystem    Boolean   @default(false) @map("is_system")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  users       UserRole[]
+  permissions RolePermission[]
+
+  @@unique([tenantId, code])
+  @@map("roles")
+}
+
+model Permission {
+  id        String         @id @default(cuid())
+  code      String         @unique
+  name      String
+  type      PermissionType @default(MENU)
+  parentId  String?        @map("parent_id")
+  path      String?
+  icon      String?
+  sort      Int            @default(0)
+  createdAt DateTime       @default(now()) @map("created_at")
+
+  parent   Permission?      @relation("PermissionTree", fields: [parentId], references: [id])
+  children Permission[]     @relation("PermissionTree")
+  roles    RolePermission[]
+
+  @@index([parentId])
+  @@map("permissions")
+}
+
+model UserRole {
+  userId    String   @map("user_id")
+  roleId    String   @map("role_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       String @map("role_id")
+  permissionId String @map("permission_id")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  tenantId   String   @map("tenant_id")
+  userId     String?  @map("user_id")
+  action     String
+  resource   String
+  resourceId String?  @map("resource_id")
+  detail     Json?
+  ip         String?
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@index([userId])
+  @@map("audit_logs")
+}
+
+// 登录尝试流水：用于 IP 维度限流。
+// 不挂在租户下——匿名撞库往往先试不存在的邮箱，那时还没有租户可归属。
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  ip        String?
+  email     String
+  success   Boolean
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([ip, createdAt])
+  @@index([createdAt])
+  @@map("login_attempts")
+}
+
+// 数据字典：把「请假类型」「经费科目」这类选项集中管理，多个表单复用同一份
+model Dictionary {
+  id          String   @id @default(cuid())
+  tenantId    String   @map("tenant_id")
+  code        String
+  name        String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  items  DictionaryItem[]
+
+  @@unique([tenantId, code])
+  @@map("dictionaries")
+}
+
+model DictionaryItem {
+  id           String  @id @default(cuid())
+  dictionaryId String  @map("dictionary_id")
+  label        String
+  value        String
+  sort         Int     @default(0)
+  enabled      Boolean @default(true)
+
+  dictionary Dictionary @relation(fields: [dictionaryId], references: [id], onDelete: Cascade)
+
+  @@unique([dictionaryId, value])
+  @@index([dictionaryId, sort])
+  @@map("dictionary_items")
+}
+
+// 通知偏好：按类型决定是否发站内信 / 邮件。没有记录时视为全部开启。
+model NotificationPreference {
+  id        String           @id @default(cuid())
+  userId    String           @map("user_id")
+  type      NotificationType
+  inApp     Boolean          @default(true) @map("in_app")
+  email     Boolean          @default(true)
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type])
+  @@map("notification_preferences")
+}
+
+// 找回密码令牌：只存哈希，单次有效，过期自动失效
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique @map("token_hash")
+  userId    String    @map("user_id")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+// 会话表：令牌以哈希形式存储，支持主动撤销
+model Session {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique @map("token_hash")
+  userId    String    @map("user_id")
+  tenantId  String    @map("tenant_id")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  ip        String?
+  userAgent String?   @map("user_agent")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+enum FormStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+// 表单定义：schema 为 JSON，渲染器按它生成界面与校验
+model FormDefinition {
+  id          String     @id @default(cuid())
+  tenantId    String     @map("tenant_id")
+  code        String
+  name        String
+  description String?
+  version     Int        @default(1)
+  status      FormStatus @default(DRAFT)
+  schema      Json
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, code])
+  @@index([tenantId, status])
+  @@map("form_definitions")
+}
+
+enum WorkflowStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum InstanceStatus {
+  RUNNING
+  APPROVED
+  REJECTED
+  CANCELED
+}
+
+enum TaskStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELED
+}
+
+// 流程定义：nodes 与 edges 组成有向图，节点类型为 start / approval / end
+model WorkflowDefinition {
+  id          String         @id @default(cuid())
+  tenantId    String         @map("tenant_id")
+  code        String
+  name        String
+  description String?
+  version     Int            @default(1)
+  status      WorkflowStatus @default(DRAFT)
+  schema      Json
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+
+  tenant    Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  instances WorkflowInstance[]
+
+  @@unique([tenantId, code])
+  @@map("workflow_definitions")
+}
+
+model WorkflowInstance {
+  id                String         @id @default(cuid())
+  tenantId          String         @map("tenant_id")
+  definitionId      String         @map("definition_id")
+  definitionVersion Int            @map("definition_version")
+  initiatorId       String         @map("initiator_id")
+  formCode          String?        @map("form_code")
+  formData          Json?          @map("form_data")
+  /// 发起时的流程定义快照：定义后来被改过，也能还原当时的节点与模式
+  schemaSnapshot    Json?          @map("schema_snapshot")
+  status            InstanceStatus @default(RUNNING)
+  currentNodeId     String?        @map("current_node_id")
+  startedAt         DateTime       @default(now()) @map("started_at")
+  endedAt           DateTime?      @map("ended_at")
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  definition WorkflowDefinition @relation(fields: [definitionId], references: [id])
+  initiator  User               @relation("Initiator", fields: [initiatorId], references: [id])
+  tasks         WorkflowTask[]
+  logs          WorkflowLog[]
+  notifications Notification[]
+
+  @@index([tenantId, status])
+  @@index([initiatorId])
+  @@map("workflow_instances")
+}
+
+model WorkflowTask {
+  id          String     @id @default(cuid())
+  tenantId    String     @map("tenant_id")
+  instanceId  String     @map("instance_id")
+  nodeId      String     @map("node_id")
+  nodeName    String     @map("node_name")
+  assigneeId  String     @map("assignee_id")
+  status      TaskStatus @default(PENDING)
+  comment     String?
+  createdAt   DateTime   @default(now()) @map("created_at")
+  completedAt DateTime?  @map("completed_at")
+  /// 最近一次催办时间：避免同一待办被反复打扰
+  remindedAt  DateTime?  @map("reminded_at")
+
+  instance WorkflowInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  assignee User             @relation(fields: [assigneeId], references: [id])
+
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, assigneeId, status])
+  @@index([instanceId])
+  @@map("workflow_tasks")
+}
+
+model WorkflowLog {
+  id         String   @id @default(cuid())
+  instanceId String   @map("instance_id")
+  nodeId     String?  @map("node_id")
+  nodeName   String?  @map("node_name")
+  action     String
+  actorId    String?  @map("actor_id")
+  comment    String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  instance WorkflowInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  actor    User?            @relation(fields: [actorId], references: [id])
+
+  @@index([instanceId, createdAt])
+  @@map("workflow_logs")
+}
+
+enum ServiceStatus {
+  ACTIVE
+  INACTIVE
+}
+
+// 事项：把一张表单与一条流程绑定成人可以直接办理的业务
+model ServiceItem {
+  id           String        @id @default(cuid())
+  tenantId     String        @map("tenant_id")
+  code         String
+  name         String
+  description  String?
+  category     String?
+  formCode     String        @map("form_code")
+  workflowCode String        @map("workflow_code")
+  sort         Int           @default(0)
+  status       ServiceStatus @default(ACTIVE)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, code])
+  @@index([tenantId, status, sort])
+  @@map("service_items")
+}
+
+// 知识库文档：制度、办法、常见问题的原文
+model KnowledgeDocument {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  title     String
+  category  String?
+  content   String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  chunks KnowledgeChunk[]
+
+  @@index([tenantId])
+  @@map("knowledge_documents")
+}
+
+// 文档切片：检索的最小单位
+model KnowledgeChunk {
+  id         String @id @default(cuid())
+  tenantId   String @map("tenant_id")
+  documentId String @map("document_id")
+  seq        Int
+  content    String
+
+  document KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([documentId])
+  @@map("knowledge_chunks")
+}
+
+// 站内通知：待办分派、流程办结、被驳回
+enum NotificationType {
+  TASK_ASSIGNED
+  INSTANCE_FINISHED
+  INSTANCE_REJECTED
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  tenantId  String           @map("tenant_id")
+  userId    String           @map("user_id")
+  type      NotificationType
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?        @map("read_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  // 关联到具体流程实例：实例被删除时通知一并清理，避免留下点不开的死链
+  instanceId String? @map("instance_id")
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  instance WorkflowInstance? @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, userId, readAt])
+  @@index([instanceId])
+  @@map("notifications")
+}
+
+// 附件：表单中的文件字段与后续业务附件统一存放
+model Attachment {
+  id         String   @id @default(cuid())
+  tenantId   String   @map("tenant_id")
+  uploaderId String   @map("uploader_id")
+  filename   String
+  mimeType   String   @map("mime_type")
+  size       Int
+  storageKey String   @unique @map("storage_key")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  uploader User   @relation(fields: [uploaderId], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@map("attachments")
+}
+

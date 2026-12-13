@@ -1,0 +1,15 @@
+# 多实例覆盖文件：在 nexbase-app 之外再起一个实例，用于验证横向扩容
+# 用法：docker compose -f docker-compose.yml -f docker-compose.multi.yml up -d app2
+services:
+  app2:
+    image: ghcr.io/zy-yyu/nexbase:latest
+    container_name: nexbase-app-2
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - .env.production
+    environment:
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - ./uploads:/app/uploads
+    command: ["sh", "-c", "pnpm start --port 3001"]
