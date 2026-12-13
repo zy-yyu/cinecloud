@@ -15,12 +15,12 @@ export async function GET(req: NextRequest) {
     const films = await prisma.film.findMany({ where: { status: 1 }, orderBy: { score: "desc" }, take: 6 });
 
     const slots = [10, 13, 16, 19, 21];
-    const suggestion: { hallName: string; slots: { hour: number; film: string }[] }[] = [];
+    const suggestion: { hallId: number; hallName: string; slots: { hour: number; film: string; filmId: number }[] }[] = [];
     for (const [index, hall] of halls.entries()) {
-      const row = { hallName: hall.hallName, slots: [] as { hour: number; film: string }[] };
+      const row = { hallId: hall.hallId, hallName: hall.hallName, slots: [] as { hour: number; film: string; filmId: number }[] };
       for (const [slotIndex, hour] of slots.entries()) {
         const film = films[(index + slotIndex) % Math.max(1, films.length)];
-        row.slots.push({ hour, film: film?.title ?? "待定" });
+        row.slots.push({ hour, film: film?.title ?? "待定", filmId: film?.filmId ?? 0 });
       }
       suggestion.push(row);
     }
@@ -29,6 +29,7 @@ export async function GET(req: NextRequest) {
       planDate: new Date().toISOString().slice(0, 10),
       algorithm: "按影厅轮转 + 影片评分优先",
       halls: halls.map((hall) => ({ hallId: hall.hallId, hallName: hall.hallName, rowCount: hall.rowCount, colCount: hall.colCount })),
+      planDateValue: new Date().toISOString().slice(0, 10),
       suggestion,
       slots,
     });

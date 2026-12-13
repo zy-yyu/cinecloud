@@ -1,56 +1,84 @@
 # 智影云 · CineCloud
 
-> 影院智能票务与运营管理系统。
+> 影院智能票务与运营管理系统：观众自助购票 → 电子票 → 闸机核验 → 退改签 → 会员营销 → 卖品 → 排片销控 → 分账结算 → 员工工单。
 
-智影云把**票务销售、排片场次、会员运营、门店与权限**收进一个系统：
-业务规则用配置表达，改价格策略、改审批链、改表单都不用改代码。
+## 四端
 
-## 当前状态
+| 端 | 入口 | 形态 | 能做什么 |
+| --- | --- | --- | --- |
+| 观众端 | `/` → 观众端 | 移动 H5（390px） | 影讯、选座、下单支付、电子票、退改签、会员积分与优惠券 |
+| 影院运营端 | `/` → 影院运营端 | PC Web | 销控看板、智能排片、退改签监控、定价系数 |
+| 平台总后台 | `/` → 平台总后台 | PC Web | 票房分析、分账结算、影城审核、业务参数 |
+| 员工端 | `/` → 员工端 | 移动 H5 | 工单接单与提交、薪资与考勤 |
 
-仓库刚初始化，业务模块按需求逐步落地。
+## 技术栈
 
-| 部分 | 状态 |
-|---|---|
-| 站点品牌 | ✅ 已就位 |
-| 平台基础能力 | ✅ 登录、权限、组织、表单、流程、审计、运维 |
-| 影院业务模块 | ⏳ 按需求排期中 |
+Next.js 16（App Router）+ React 19 + TypeScript + Tailwind CSS 4 + PostgreSQL + Prisma 7。
 
-> 仓库里的演示数据是通用示例（组织、账号与几张示例表单），用于先把系统跑通；
-> 影院业务的事项、字段与审批链会在需求确定后重写。
-
-## 快速开始
+## 本地运行
 
 ```bash
-# 1. 准备 PostgreSQL，复制环境变量
-cp .env.example .env.local
+# 1. 建库（PostgreSQL 14+）
+createdb cinecloud
 
-# 2. 安装依赖、建表、灌入演示数据
+# 2. 环境变量
+cp .env.example .env.local     # 修改 DATABASE_URL
+
+# 3. 安装依赖、建表、灌入演示数据
 pnpm install
-pnpm db:migrate
-pnpm db:seed
+pnpm db:push                   # 按 schema 建 43 张表
+pnpm db:seed                   # 演示数据：2 家影城、20+ 场次、150 笔订单…
 
-# 3) 启动
-pnpm dev          # http://localhost:3000
+# 4. 启动
+pnpm dev                       # http://localhost:3000
 ```
 
-演示账号见登录页提示。
+演示账号（登录页可一键填入）：
+
+| 端 | 账号 | 密码 |
+| --- | --- | --- |
+| 观众 | `audience` | `Audience@123` |
+| 运营 | `merchant` | `Merchant@123` |
+| 员工 | `staff` | `Staff@123` |
+| 管理员 | `admin` | `Admin@123` |
 
 ## 质检
 
 ```bash
-pnpm check        # 路由类型 + ESLint + TypeScript
-pnpm test         # 单元测试
-pnpm build        # 生产构建
+pnpm check          # 路由类型 + ESLint + TypeScript
+pnpm test           # 业务规则单元测试（定价 / 退改签 / 分账 / 票码）
+pnpm build          # 生产构建
+
+# 起服务后
+node scripts/smoke.mjs        # 四端接口冒烟（27 项）
+node scripts/concurrency.mjs  # 200 并发抢 50 座
+node scripts/shots.mjs        # 截图到 _shots/
 ```
 
 ## 目录
 
 ```text
+prisma/
+  schema.prisma      43 张表（影城、场次、订单、票、会员、卖品、结算、员工、RBAC）
+  seed.ts            演示数据（场次相对当前时间生成）
 src/
-  app/            页面与接口（App Router）
-  components/     通用组件
-  lib/            领域逻辑（auth / form / workflow / ai / stats …）
-prisma/           数据模型、迁移与种子数据
-scripts/          开发与测试脚本
-docs/             项目文档（随需求补充）
+  app/
+    page.tsx         四端入口
+    audience/        观众端（H5）
+    merchant/        运营端（PC）
+    admin/           平台后台（PC）
+    staff/           员工端（H5）
+    api/             56 个接口
+  lib/
+    api/             统一响应体、令牌、请求解析
+    rules/           定价、退改签、票码、分账等纯函数
+docs/                业务规则、接口与验收说明
+scripts/             smoke / concurrency / shots
 ```
+
+## 关键约定
+
+- 统一响应 `{code, message, data}`，`code !== 0` 即业务失败。
+- 鉴权用请求头 `X-Token`；观众与员工接口只认令牌里的用户 ID。
+- 金额一律服务端计算，单位为元、两位小数；时间格式 `yyyy-MM-dd HH:mm:ss`。
+- 座位、库存、积分、工单、核验全部用「带条件的 UPDATE + 影响行数判定」，不先查再改。

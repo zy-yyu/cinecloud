@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api, day, when, yuan } from "@/lib/client";
+import { api, day, yuan } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
 import { Badge, Button, Card, Empty, ErrorBox, Loading, Toast, inputClass } from "@/components/ui";
 

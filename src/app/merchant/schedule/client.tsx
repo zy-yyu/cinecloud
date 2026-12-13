@@ -6,7 +6,13 @@ import { PcShell, useSessionGuard } from "@/components/pc";
 import { Button, Card, Empty, ErrorBox, Loading, Toast } from "@/components/ui";
 
 type Row = { screeningId: number; startTime: string; endTime: string; title: string; hallName: string; versionName: string; soldCount: number; totalSeat: number; status: number };
-type Draft = { planDate: string; algorithm: string; halls: { hallId: number; hallName: string; rowCount: number; colCount: number }[]; suggestion: { hallName: string; slots: { hour: number; film: string }[] }[]; slots: number[] };
+type Draft = {
+  planDate: string;
+  algorithm: string;
+  halls: { hallId: number; hallName: string; rowCount: number; colCount: number }[];
+  suggestion: { hallId: number; hallName: string; slots: { hour: number; film: string; filmId: number }[] }[];
+  slots: number[];
+};
 
 const nav = [
   { href: "/merchant", label: "销控看板" },
@@ -39,6 +45,29 @@ export default function SchedulePage() {
   useEffect(() => {
     if (session) void load();
   }, [session, load]);
+
+  async function confirmDraft() {
+    if (!draft) return;
+    const slots = draft.suggestion.flatMap((hall) =>
+      hall.slots.map((slot) => ({
+        hallId: hall.hallId,
+        filmId: slot.filmId,
+        startTime: `${draft.planDate} ${String(slot.hour).padStart(2, "0")}:00:00`,
+      })),
+    ).filter((slot) => slot.filmId > 0);
+
+    try {
+      const result = await api<{ created: number[] }>("/api/merchant/schedule/confirm", {
+        method: "POST",
+        body: JSON.stringify({ cinemaId, slots }),
+      });
+      setToast(`已落库 ${result.created.length} 场，冲突场次会被跳过`);
+      setDraft(null);
+      void load();
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "确认失败");
+    }
+  }
 
   async function generate() {
     try {
@@ -88,6 +117,10 @@ export default function SchedulePage() {
           <Card>
             <h2 className="text-sm font-semibold">排片草案</h2>
             <p className="mt-1 text-xs text-muted">{draft.algorithm} · 计划日期 {draft.planDate}</p>
+            <div className="mt-3 flex gap-2">
+              <Button onClick={confirmDraft}>确认草案并落库</Button>
+              <Button variant="ghost" onClick={() => setDraft(null)}>放弃</Button>
+            </div>
             <div className="mt-3 grid gap-3 md:grid-cols-2">
               {draft.suggestion.map((hall) => (
                 <div key={hall.hallName} className="rounded-xl border border-line p-3">

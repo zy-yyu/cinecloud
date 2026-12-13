@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { api, day, when, yuan } from "@/lib/client";
+import { api, day, yuan } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
 import { Badge, Button, Card, Empty, ErrorBox, Loading, Stat, Toast } from "@/components/ui";
 
