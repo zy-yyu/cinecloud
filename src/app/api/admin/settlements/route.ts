@@ -2,22 +2,27 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/api/auth";
 import { withApi, ok } from "@/lib/api/result";
-import { queryInt } from "@/lib/api/http";
+import { paging, queryInt } from "@/lib/api/http";
 
 /** GET /api/admin/settlements?cinemaId= */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
     await requireRole(req, 9);
     const cinemaId = queryInt(req, "cinemaId");
-    const list = await prisma.settlement.findMany({
-      where: cinemaId ? { cinemaId } : {},
-      orderBy: [{ periodStart: "desc" }, { setlId: "desc" }],
-    });
+    const { pageNo, pageSize, skip, take } = paging(req, 20);
+    const where = cinemaId ? { cinemaId } : {};
+    const [total, list] = await Promise.all([
+      prisma.settlement.count({ where }),
+      prisma.settlement.findMany({ where, orderBy: [{ periodStart: "desc" }, { setlId: "desc" }], skip, take }),
+    ]);
     const cinemas = await prisma.cinema.findMany();
     const nameOf = new Map(cinemas.map((cinema) => [cinema.cinemaId, cinema.name]));
 
-    return ok(
-      list.map((item) => ({
+    return ok({
+      total,
+      pageNo,
+      pageSize,
+      list: list.map((item) => ({
         setlId: item.setlId,
         cinema_name: nameOf.get(item.cinemaId ?? 0) ?? "",
         period_start: item.periodStart,
@@ -31,6 +36,6 @@ export async function GET(req: NextRequest) {
         pay_status: item.payStatus,
         audit_status: item.auditStatus,
       })),
-    );
+    });
   });
 }

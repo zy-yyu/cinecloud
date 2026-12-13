@@ -27,6 +27,8 @@ type Item = { itemName: string; formula: string; amount: number };
 export default function SettlementsPage() {
   const session = useSessionGuard("/admin/login", [9]);
   const [rows, setRows] = useState<Settlement[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [cinemas, setCinemas] = useState<Cinema[]>([]);
   const [cinemaId, setCinemaId] = useState(1);
   const [periodStart, setPeriodStart] = useState(`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-01`);
@@ -40,13 +42,15 @@ export default function SettlementsPage() {
     setLoading(true);
     setError(null);
     try {
-      setRows(await api<Settlement[]>("/api/admin/settlements"));
+      const result = await api<{ total: number; list: Settlement[] }>("/api/admin/settlements", { query: { pageNo: page, pageSize: 20 } });
+      setRows(result.list);
+      setTotal(result.total);
     } catch (err) {
       setError(err instanceof Error ? err.message : "结算单加载失败");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page]);
 
   useEffect(() => {
     if (!session) return;
@@ -166,6 +170,12 @@ export default function SettlementsPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+
+          <div className="mt-3 flex items-center justify-end gap-2 text-xs">
+            <button type="button" className="text-muted disabled:opacity-40" disabled={page <= 1} onClick={() => setPage(page - 1)}>上一页</button>
+            <span className="text-muted">{page} / {Math.max(1, Math.ceil(total / 20))}</span>
+            <button type="button" className="text-muted disabled:opacity-40" disabled={page >= Math.ceil(total / 20)} onClick={() => setPage(page + 1)}>下一页</button>
           </div>
         </Card>
 
