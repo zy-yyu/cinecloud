@@ -15,6 +15,7 @@ type Order = {
   pickupStatus: number;
   payStatus: number;
   createTime: string;
+  hoursLeft?: number;
   items: { productName: string; quantity: number }[];
 };
 
@@ -49,7 +50,8 @@ export default function ConcessionOrdersPage() {
           refunded: pickup === "refunded" ? 1 : undefined,
         },
       });
-      setOrders(result.list);
+      const now = Date.now();
+      setOrders(result.list.map((order) => ({ ...order, hoursLeft: Math.floor((new Date(order.createTime).getTime() + 24 * 3_600_000 - now) / 3_600_000) })));
       setTotal(result.total);
     } catch (err) {
       setError(err instanceof Error ? err.message : "加载失败");
@@ -128,7 +130,14 @@ export default function ConcessionOrdersPage() {
                       <td className="py-2 text-muted">{order.nickname || "-"}</td>
                       <td className="py-2 text-muted">{order.items.map((item) => `${item.productName}×${item.quantity}`).join("、")}</td>
                       <td className="py-2 font-mono">¥{yuan(order.totalAmount)}</td>
-                      <td className="py-2"><Badge tone={order.pickupStatus === 1 ? "4" : "2"}>{order.pickupStatus === 1 ? "已取货" : "待取货"}</Badge></td>
+                      <td className="py-2">
+                        <Badge tone={order.pickupStatus === 1 ? "4" : "2"}>{order.pickupStatus === 1 ? "已取货" : "待取货"}</Badge>
+                        {order.pickupStatus === 0 && order.payStatus === 1 ? (
+                          <span className={`ml-2 text-[11px] ${(order.hoursLeft ?? 0) > 0 ? "text-muted" : "text-rose-600"}`}>
+                            {(order.hoursLeft ?? 0) > 0 ? `剩 ${order.hoursLeft} 小时` : "已过期"}
+                          </span>
+                        ) : null}
+                      </td>
                       <td className="py-2 text-muted">{when(order.createTime)}</td>
                       <td className="py-2">
                         {order.payStatus === 1 && order.pickupStatus === 0 ? (

@@ -11,20 +11,24 @@ export async function GET(req: NextRequest) {
     const member = await memberOf(payload);
     const coupons = await prisma.coupon.findMany({
       where: { memberId: member.memberId },
-      orderBy: [{ useStatus: "asc" }, { effectiveTo: "asc" }],
+      orderBy: [{ effectiveTo: "asc" }],
       take: 100,
     });
     const now = new Date();
 
+    const rank = (status: string) => (status === "usable" ? 0 : status === "used" ? 1 : 2);
+
     return ok(
-      coupons.map((coupon) => ({
+      coupons
+        .map((coupon) => ({
         couponId: coupon.couponId,
         couponName: coupon.couponName,
         faceValue: Number(coupon.faceValue ?? 0),
         minAmount: Number(coupon.minAmount ?? 0),
         effectiveTo: coupon.effectiveTo,
         status: coupon.useStatus === 1 ? "used" : coupon.effectiveTo && coupon.effectiveTo < now ? "expired" : "usable",
-      })),
+      }))
+        .sort((a, b) => rank(a.status) - rank(b.status) || String(a.effectiveTo).localeCompare(String(b.effectiveTo))),
     );
   });
 }
