@@ -132,6 +132,7 @@ async function main() {
     ["fixed.cost.default", "150000", "固定运营成本（元）"],
     ["abnormal.refund.times", "3", "1 小时内退改签次数阈值"],
     ["refund.audit.required", "0", "退票是否需要运营复核（1 需要 / 0 直接退）"],
+    ["concession.pickup.expire.hours", "24", "卖品取货超时小时数（0 表示不自动退款）"],
   ];
   for (const [paramKey, paramValue, remark] of params) {
     await prisma.sysParam.create({ data: { paramKey, paramValue, remark } });

@@ -2,6 +2,7 @@
 // 用法：pnpm exec tsx scripts/sweep-locks.ts
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { closeExpiredPickups } from "../src/lib/sweep";
 import { PrismaClient } from "../src/generated/prisma/client";
 
 async function main() {
@@ -25,7 +26,8 @@ async function main() {
   const cutoff = new Date(Date.now() - 180 * 24 * 3600 * 1000);
   const purged = await prisma.sysOperationLog.deleteMany({ where: { createTime: { lt: cutoff } } });
 
-  console.log(`释放 ${released} 个过期锁座，标记 ${overdue} 个超时工单，清理 ${purged.count} 条 180 天前的日志`);
+  const pickups = await closeExpiredPickups(now);
+  console.log(`释放 ${released} 个过期锁座，标记 ${overdue} 个超时工单，退款 ${pickups} 笔超时卖品，清理 ${purged.count} 条 180 天前的日志`);
   await prisma.$disconnect();
 }
 
