@@ -1,0 +1,103 @@
+// 数据一致性自检：把「数据坏了」变成可自动发现（在 pnpm db:seed 之后跑最有意义）
+// 用法：pnpm exec tsx scripts/check-data.ts
+import "dotenv/config";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../src/generated/prisma/client";
+
+type Check = { name: string; count: number; hint: string };
+
+async function main() {
+  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+  const checks: Check[] = [];
+
+  // 1. 已售座位必须有订单
+  checks.push({
+    name: "已售座位缺少订单",
+    count: await prisma.screeningSeat.count({ where: { saleStatus: 2, orderId: null } }),
+    hint: "sale_status=2 但 order_id 为空",
+  });
+
+  // 2. 已售座位的订单必须存在
+  const seats = await prisma.screeningSeat.findMany({ where: { saleStatus: 2, orderId: { not: null } }, select: { orderId: true } });
+  const orderIds = new Set((await prisma.ticketOrder.findMany({ select: { orderId: true } })).map((row) => row.orderId));
+  checks.push({
+    name: "已售座位指向不存在的订单",
+    count: seats.filter((seat) => !orderIds.has(seat.orderId!)).length,
+    hint: "order_id 在 biz_order 中查不到",
+  });
+
+  // 3. 已出票订单必须有电子票
+  const paidOrders = await prisma.ticketOrder.findMany({ where: { orderStatus: 2 }, select: { orderId: true, orderNo: true } });
+  const ticketOrderIds = new Set((await prisma.ticket.findMany({ select: { orderId: true } })).map((row) => row.orderId));
+  checks.push({
+    name: "已出票订单没有电子票",
+    count: paidOrders.filter((order) => !ticketOrderIds.has(order.orderId)).length,
+    hint: "order_status=2 但 biz_ticket 无记录",
+  });
+
+  // 4. 场次销量与座位状态一致
+  const soldByScreening = new Map<number, number>();
+  for (const seat of await prisma.screeningSeat.findMany({ where: { saleStatus: 2 }, select: { screeningId: true } })) {
+    soldByScreening.set(seat.screeningId, (soldByScreening.get(seat.screeningId) ?? 0) + 1);
+  }
+  let soldMismatch = 0;
+  for (const screening of await prisma.screening.findMany({ select: { screeningId: true, soldCount: true } })) {
+    if ((screening.soldCount ?? 0) !== (soldByScreening.get(screening.screeningId) ?? 0)) soldMismatch += 1;
+  }
+  checks.push({ name: "场次销量与已售座位不一致", count: soldMismatch, hint: "biz_screening.sold_count ≠ 已售座位数" });
+
+  // 5. 结算单金额符合公式
+  const settlements = await prisma.settlement.findMany();
+  const badSettlements = settlements.filter((row) => {
+    const expected = Number(row.boxOffice ?? 0) - Number(row.specialFund ?? 0) - Number(row.taxAmount ?? 0) - Number(row.rateShare ?? 0) - Number(row.fixedCost ?? 0);
+    return Math.abs(expected - Number(row.netAmount ?? 0)) > 0.01;
+  });
+  checks.push({ name: "结算单净额与公式不符", count: badSettlements.length, hint: "净额 ≠ 票房 − 专资 − 税费 − 院线 − 固定成本" });
+
+  // 6. 结算单必须恰好 5 条明细
+  const itemCounts = await prisma.settlementItem.groupBy({ by: ["setlId"], _count: { _all: true } });
+  checks.push({ name: "结算明细不是 5 条", count: itemCounts.filter((row) => row._count._all !== 5).length, hint: "专资/税费/院线/固定成本/净额" });
+
+  // 7. 会员积分与余额不能为负
+  checks.push({
+    name: "会员积分为负",
+    count: await prisma.member.count({ where: { points: { lt: 0 } } }),
+    hint: "biz_member.points < 0",
+  });
+  checks.push({
+    name: "会员余额为负",
+    count: await prisma.member.count({ where: { balance: { lt: 0 } } }),
+    hint: "biz_member.balance < 0",
+  });
+
+  // 8. 票号与取货码唯一
+  const dupTickets = await prisma.ticket.groupBy({ by: ["ticketNo"], _count: { _all: true } });
+  checks.push({ name: "票号重复", count: dupTickets.filter((row) => row._count._all > 1).length, hint: "biz_ticket.ticket_no 应唯一" });
+
+  // 9. 订单项必须挂在存在的订单上
+  const itemOrderIds = new Set((await prisma.orderItem.findMany({ select: { orderId: true } })).map((row) => row.orderId));
+  checks.push({
+    name: "订单项指向不存在的订单",
+    count: [...itemOrderIds].filter((id) => !orderIds.has(id)).length,
+    hint: "biz_order_item.order_id 在 biz_order 中查不到",
+  });
+
+  let failed = 0;
+  for (const check of checks) {
+    if (check.count === 0) {
+      console.log(`  ✓ ${check.name}`);
+    } else {
+      failed += 1;
+      console.log(`  ✗ ${check.name} — ${check.count} 条（${check.hint}）`);
+    }
+  }
+
+  await prisma.$disconnect();
+  console.log(failed === 0 ? "\n数据一致性检查通过" : `\n${failed} 项数据不一致`);
+  process.exit(failed === 0 ? 0 : 1);
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

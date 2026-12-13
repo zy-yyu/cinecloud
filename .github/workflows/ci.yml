@@ -116,3 +116,6 @@ jobs:
 
       - name: 并发锁座
         run: node scripts/concurrency.mjs http://127.0.0.1:3000
+
+      - name: 数据一致性
+        run: pnpm exec tsx scripts/check-data.ts

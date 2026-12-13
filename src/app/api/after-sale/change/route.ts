@@ -39,12 +39,6 @@ export async function POST(req: NextRequest) {
     const now = new Date();
 
     await prisma.$transaction(async (tx) => {
-      const occupied = await tx.$executeRaw`
-        UPDATE biz_screening_seat
-           SET sale_status = 2, version = version + 1
-         WHERE screening_id = ${targetScreeningId} AND id = ANY(${seatIds}) AND sale_status = 0`;
-      if (occupied !== seatIds.length) throw conflict("目标座位已被占用，请重新选择");
-
       const oldSeatIds = order.items.map((item) => item.seatId).filter((id): id is number => id !== null);
       await tx.$executeRaw`
         UPDATE biz_screening_seat
@@ -74,6 +68,13 @@ export async function POST(req: NextRequest) {
       await tx.orderItem.createMany({
         data: targetSeats.map((seat) => ({ orderId: newOrder.orderId, seatId: seat.id, seatNo: seat.seatNo, seatType: seat.seatType, unitPrice: seat.price })),
       });
+
+      // 目标座位置为已售并绑定新订单，保证「已售座位必有订单」
+      const occupied = await tx.$executeRaw`
+        UPDATE biz_screening_seat
+           SET sale_status = 2, order_id = ${newOrder.orderId}, version = version + 1
+         WHERE screening_id = ${targetScreeningId} AND id = ANY(${seatIds}) AND sale_status = 0`;
+      if (occupied !== seatIds.length) throw conflict("目标座位已被占用，请重新选择");
 
       const { validFrom, validTo } = validWindow(target.startTime, target.endTime);
       for (const [index, seat] of targetSeats.entries()) {
