@@ -140,6 +140,7 @@ export default function MemberPage() {
 
             <div className="grid grid-cols-2 gap-2">
               <Link href="/audience/orders"><Button variant="ghost" className="w-full">我的订单</Button></Link>
+              <Link href="/audience/snacks"><Button variant="ghost" className="w-full">我的卖品</Button></Link>
               <Button variant="ghost" onClick={logout}>退出登录</Button>
             </div>
           </>

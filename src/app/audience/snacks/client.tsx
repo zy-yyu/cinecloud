@@ -1,0 +1,68 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { api, getSession, when, yuan } from "@/lib/client";
+import { H5Shell, H5Header } from "@/components/h5";
+import { Badge, Card, Empty, ErrorBox, Loading } from "@/components/ui";
+
+type Order = {
+  coId: number;
+  orderNo: string;
+  pickupCode: string;
+  totalAmount: number;
+  pickupStatus: number;
+  createTime: string;
+  items: { productName: string; quantity: number; unitPrice: number }[];
+};
+
+export default function SnacksPage() {
+  const router = useRouter();
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!getSession()) {
+      router.push("/audience/login");
+      return;
+    }
+    api<Order[]>("/api/concession/orders")
+      .then(setOrders)
+      .catch((err) => setError(err instanceof Error ? err.message : "加载失败"))
+      .finally(() => setLoading(false));
+  }, [router]);
+
+  return (
+    <H5Shell nav={false}>
+      <H5Header title="我的卖品" back="/audience/member" />
+
+      <div className="space-y-3 p-4">
+        {loading ? <Loading /> : null}
+        {error ? <ErrorBox message={error} /> : null}
+        {!loading && orders.length === 0 ? <Empty title="还没有买过卖品" hint="卖品可在影城卖品区购买" /> : null}
+
+        {orders.map((order) => (
+          <Card key={order.coId} className="space-y-2">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-sm font-semibold">{order.items.map((item) => item.productName).join("、")}</p>
+                <p className="mt-1 text-xs text-muted">{when(order.createTime)} · {order.items.reduce((sum, item) => sum + item.quantity, 0)} 件</p>
+              </div>
+              <Badge tone={order.pickupStatus === 1 ? "4" : "2"}>{order.pickupStatus === 1 ? "已取货" : "待取货"}</Badge>
+            </div>
+
+            {order.pickupStatus === 0 ? (
+              <div className="rounded-2xl bg-brand-soft py-3 text-center">
+                <p className="text-xs text-brand">凭取货码到卖品区取货</p>
+                <p className="mt-1 font-mono text-2xl tracking-[0.35em] text-brand">{order.pickupCode}</p>
+              </div>
+            ) : null}
+
+            <p className="text-right font-mono text-sm text-brand">¥{yuan(order.totalAmount)}</p>
+          </Card>
+        ))}
+      </div>
+    </H5Shell>
+  );
+}

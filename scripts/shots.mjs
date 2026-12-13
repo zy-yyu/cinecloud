@@ -75,11 +75,13 @@ if (seatScreening) {
   }
 }
 await shoot("05-audience-orders", "/audience/orders", { width: 390, height: 844, session: toSession(audience) });
+await shoot("05c-audience-snacks", "/audience/snacks", { width: 390, height: 844, session: toSession(audience) });
 await shoot("06-audience-member", "/audience/member", { width: 390, height: 844, session: toSession(audience) });
 await shoot("07-merchant-dashboard", "/merchant", { width: 1440, height: 900, session: toSession(merchant) });
 await shoot("08-merchant-schedule", "/merchant/schedule", { width: 1440, height: 900, session: toSession(merchant) });
 await shoot("09-merchant-aftersale", "/merchant/aftersale", { width: 1440, height: 900, session: toSession(merchant) });
 await shoot("09b-merchant-films", "/merchant/films", { width: 1440, height: 900, session: toSession(merchant) });
+await shoot("09f-merchant-concession-orders", "/merchant/concession-orders", { width: 1440, height: 900, session: toSession(merchant) });
 await shoot("09e-merchant-orders", "/merchant/orders", { width: 1440, height: 900, session: toSession(merchant) });
 await shoot("09c-merchant-concession", "/merchant/concession", { width: 1440, height: 900, session: toSession(merchant) });
 await shoot("09d-merchant-work-orders", "/merchant/work-orders", { width: 1440, height: 900, session: toSession(merchant) });
