@@ -11,14 +11,15 @@ export async function GET(req: NextRequest) {
     const cinemaId = queryInt(req, "cinemaId");
     if (!cinemaId) throw badRequest("cinemaId 不能为空");
 
+    const productId = queryInt(req, "productId");
     const products = await prisma.concessionProduct.findMany({ where: { cinemaId } });
     const nameOf = new Map(products.map((product) => [product.productId, product.name]));
     const ids = products.map((product) => product.productId);
     const { pageNo, pageSize, skip, take } = paging(req, 20);
 
     const [total, list] = await Promise.all([
-      prisma.stockLog.count({ where: { productId: { in: ids } } }),
-      prisma.stockLog.findMany({ where: { productId: { in: ids } }, orderBy: { createTime: "desc" }, skip, take }),
+      prisma.stockLog.count({ where: { productId: productId ? productId : { in: ids } } }),
+      prisma.stockLog.findMany({ where: { productId: productId ? productId : { in: ids } }, orderBy: { createTime: "desc" }, skip, take }),
     ]);
 
     return ok({

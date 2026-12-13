@@ -27,6 +27,7 @@ export default function ConcessionPage() {
   const [pickupCode, setPickupCode] = useState("");
   const [pickupResult, setPickupResult] = useState<{ orderNo: string; items: { productName: string; quantity: number }[] } | null>(null);
   const [open, setOpen] = useState(false);
+  const [logProduct, setLogProduct] = useState<string>("");
   const [stockLogs, setStockLogs] = useState<{ logId: number; productName: string; changeType: number; quantity: number; stockAfter: number; bizNo: string | null; createTime: string }[]>([]);
   const [form, setForm] = useState({ name: "", category: "小食", price: 15, stock: 50, warnThreshold: 10 });
 
@@ -36,14 +37,14 @@ export default function ConcessionPage() {
     setError(null);
     try {
       setProducts(await api<Product[]>("/api/concession/products", { query: { cinemaId } }));
-      const logs = await api<{ list: typeof stockLogs }>("/api/merchant/concession/stock-logs", { query: { cinemaId, pageSize: 10 } });
+      const logs = await api<{ list: typeof stockLogs }>("/api/merchant/concession/stock-logs", { query: { cinemaId, pageSize: 10, productId: logProduct || undefined } });
       setStockLogs(logs.list);
     } catch (err) {
       setError(err instanceof Error ? err.message : "库存加载失败");
     } finally {
       setLoading(false);
     }
-  }, [cinemaId]);
+  }, [cinemaId, logProduct]);
 
   useEffect(() => {
     if (session) void load();
@@ -215,7 +216,19 @@ export default function ConcessionPage() {
 
       {stockLogs.length > 0 ? (
         <Card>
-          <h2 className="mb-3 text-sm font-semibold">库存流水</h2>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-semibold">库存流水</h2>
+            <select
+              className="min-h-8 rounded-lg border border-line px-2 text-xs"
+              value={logProduct}
+              onChange={(event) => setLogProduct(event.target.value)}
+            >
+              <option value="">全部商品</option>
+              {products.map((product) => (
+                <option key={product.productId} value={product.productId}>{product.name}</option>
+              ))}
+            </select>
+          </div>
           <div className="space-y-1.5">
             {stockLogs.map((log) => (
               <div key={log.logId} className="flex items-center justify-between text-xs">
