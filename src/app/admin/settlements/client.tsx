@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api, day, yuan } from "@/lib/client";
+import { api, day, downloadCsv, yuan } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
 import { adminNav } from "@/app/admin/nav";
 import { Badge, Button, Card, Empty, ErrorBox, Loading, Toast, inputClass } from "@/components/ui";
@@ -106,6 +106,18 @@ export default function SettlementsPage() {
             <input type="date" className={inputClass} value={periodEnd} onChange={(event) => setPeriodEnd(event.target.value)} />
           </label>
           <Button onClick={generate}>生成结算单</Button>
+          <Button
+            variant="ghost"
+            onClick={async () => {
+              try {
+                await downloadCsv("/api/admin/export?type=settlements", "分账结算.csv");
+              } catch (err) {
+                setToast(err instanceof Error ? err.message : "导出失败");
+              }
+            }}
+          >
+            导出结算单
+          </Button>
         </Card>
 
         {loading ? <Loading /> : null}

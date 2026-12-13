@@ -15,7 +15,12 @@ async function main() {
        AND NOT EXISTS (SELECT 1 FROM biz_seat_lock l WHERE l.seat_id = st.id AND l.expire_time > ${now})`;
 
   await prisma.seatLock.deleteMany({ where: { expireTime: { lt: now } } });
-  console.log(`释放 ${released} 个过期锁座`);
+
+  // 操作日志保留 180 天
+  const cutoff = new Date(Date.now() - 180 * 24 * 3600 * 1000);
+  const purged = await prisma.sysOperationLog.deleteMany({ where: { createTime: { lt: cutoff } } });
+
+  console.log(`释放 ${released} 个过期锁座，清理 ${purged.count} 条 180 天前的日志`);
   await prisma.$disconnect();
 }
 

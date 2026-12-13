@@ -63,8 +63,9 @@ export default function SeatPage() {
       return;
     }
     try {
-      await api("/api/seats/lock", { method: "POST", body: JSON.stringify({ screeningId, seatIds: selected }) });
-      router.push(`/audience/checkout?screeningId=${screeningId}&ids=${selected.join(",")}`);
+      const lock = await api<{ expireAt: string }>("/api/seats/lock", { method: "POST", body: JSON.stringify({ screeningId, seatIds: selected }) });
+      const expire = new Date(lock.expireAt).getTime();
+      router.push(`/audience/checkout?screeningId=${screeningId}&ids=${selected.join(",")}&exp=${expire}`);
     } catch (err) {
       setToast(err instanceof Error ? err.message : "锁座失败");
       void load();

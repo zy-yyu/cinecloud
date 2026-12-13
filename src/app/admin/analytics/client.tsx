@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api, yuan } from "@/lib/client";
+import { api, downloadCsv, yuan } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
 import { adminNav } from "@/app/admin/nav";
-import { Card, Empty, ErrorBox, Loading, Sparkline, Stat } from "@/components/ui";
+import { Button, Card, Empty, ErrorBox, Loading, Sparkline, Stat } from "@/components/ui";
 
 type Analytics = {
   daily: { date: string; orders: number; amount: number }[];
@@ -45,6 +45,18 @@ export default function AnalyticsPage() {
       <div className="space-y-4">
         <Card className="flex items-center gap-3">
           <span className="text-sm text-muted">统计区间</span>
+          <Button
+            variant="ghost"
+            onClick={async () => {
+              try {
+                await downloadCsv(`/api/admin/export?type=orders&days=${days}`, `订单_${days}天.csv`);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "导出失败");
+              }
+            }}
+          >
+            导出订单 CSV
+          </Button>
           {[7, 14, 30].map((value) => (
             <button
               key={value}

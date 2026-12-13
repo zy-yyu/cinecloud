@@ -59,6 +59,20 @@ for (const film of films.data) {
   if (list.data?.length) { seatScreening = list.data[0]; break; }
 }
 if (seatScreening) await shoot("04-audience-seats", `/audience/screenings/${seatScreening.screeningId}`, { width: 390, height: 844, session: toSession(audience) });
+if (seatScreening) {
+  const map = await (await fetch(`${BASE}/api/screenings/${seatScreening.screeningId}/seats`)).json();
+  const free = map.data.seats.filter((seat) => seat.saleStatus === 0).slice(0, 2);
+  const lockRes = await fetch(`${BASE}/api/seats/lock`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Token": audience.token },
+    body: JSON.stringify({ screeningId: seatScreening.screeningId, seatIds: free.map((seat) => seat.id) }),
+  });
+  const lock = await lockRes.json();
+  if (lock.code === 0) {
+    const exp = new Date(lock.data.expireAt).getTime();
+    await shoot("05b-audience-checkout", `/audience/checkout?screeningId=${seatScreening.screeningId}&ids=${free.map((seat) => seat.id).join(",")}&exp=${exp}`, { width: 390, height: 844, session: toSession(audience) });
+  }
+}
 await shoot("05-audience-orders", "/audience/orders", { width: 390, height: 844, session: toSession(audience) });
 await shoot("06-audience-member", "/audience/member", { width: 390, height: 844, session: toSession(audience) });
 await shoot("07-merchant-dashboard", "/merchant", { width: 1440, height: 900, session: toSession(merchant) });

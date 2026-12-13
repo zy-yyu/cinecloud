@@ -23,6 +23,8 @@ export default function CheckoutPage() {
   const router = useRouter();
   const screeningId = Number(params.get("screeningId"));
   const seatIds = (params.get("ids") ?? "").split(",").filter(Boolean).map(Number);
+  const expireAt = Number(params.get("exp") ?? 0);
+  const [left, setLeft] = useState(() => (expireAt ? Math.max(0, Math.floor((expireAt - Date.now()) / 1000)) : 0));
 
   const [quote, setQuote] = useState<Quote | null>(null);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
@@ -48,6 +50,12 @@ export default function CheckoutPage() {
       setLoading(false);
     }
   }, [screeningId, seatIds]);
+
+  useEffect(() => {
+    if (!expireAt) return;
+    const timer = setInterval(() => setLeft(Math.max(0, Math.floor((expireAt - Date.now()) / 1000))), 1000);
+    return () => clearInterval(timer);
+  }, [expireAt]);
 
   useEffect(() => {
     if (!getSession()) {
@@ -83,6 +91,14 @@ export default function CheckoutPage() {
       <div className="space-y-3 p-4">
         {loading ? <Loading text="正在试算价格…" /> : null}
         {error ? <ErrorBox message={error} onRetry={() => loadQuote(couponId, usePoints)} /> : null}
+
+        {expireAt ? (
+          <div className={`rounded-xl px-3 py-2 text-xs ${left > 0 ? "bg-brand-soft text-brand" : "bg-rose-50 text-rose-700"}`}>
+            {left > 0
+              ? `座位已锁定 ${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}，超时需重新选座`
+              : "锁座已过期，请重新选择座位"}
+          </div>
+        ) : null}
 
         {quote ? (
           <>
@@ -137,9 +153,15 @@ export default function CheckoutPage() {
               </label>
             </Card>
 
-            <Button className="w-full" onClick={submit} disabled={paying}>
-              {paying ? "支付中…" : `支付 ¥${yuan(quote.payableAmount)}`}
-            </Button>
+            {left > 0 || !expireAt ? (
+              <Button className="w-full" onClick={submit} disabled={paying}>
+                {paying ? "支付中…" : `支付 ¥${yuan(quote.payableAmount)}`}
+              </Button>
+            ) : (
+              <Button className="w-full" onClick={() => router.push(`/audience/screenings/${screeningId}`)}>
+                重新选座
+              </Button>
+            )}
             <p className="text-center text-xs text-muted">模拟支付：点击后直接出票，不接第三方支付</p>
           </>
         ) : null}

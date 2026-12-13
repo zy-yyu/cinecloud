@@ -106,3 +106,20 @@ export function day(value: string | Date | null | undefined): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
+
+/** 带令牌拉取文件并触发下载（CSV 导出） */
+export async function downloadCsv(path: string, fallbackName: string): Promise<void> {
+  const token = getToken();
+  const response = await fetch(path, { headers: token ? { "X-Token": token } : {}, cache: "no-store" });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as ApiBody<unknown> | null;
+    throw new ApiClientError(response.status, body?.message ?? "导出失败");
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fallbackName;
+  link.click();
+  URL.revokeObjectURL(url);
+}
