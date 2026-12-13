@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, when, yuan } from "@/lib/client";
 import { H5Shell, H5Header } from "@/components/h5";
-import { Badge, Empty, ErrorBox, Loading } from "@/components/ui";
+import { Badge, Empty, ErrorBox, Loading, Toast } from "@/components/ui";
 
 type OrderRow = {
   order: { orderNo: string; orderStatus: number; payableAmount: number; createTime: string };
@@ -26,6 +26,7 @@ export default function OrdersPage() {
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   const load = useCallback(async (value: string) => {
     setLoading(true);
@@ -38,6 +39,17 @@ export default function OrdersPage() {
       setLoading(false);
     }
   }, []);
+
+  async function cancelOrder(orderNo: string) {
+    if (!window.confirm("取消这一单？座位会立即释放。")) return;
+    try {
+      await api(`/api/orders/${orderNo}/cancel`, { method: "POST" });
+      setToast("订单已取消，座位已释放");
+      void load(status);
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "取消失败");
+    }
+  }
 
   useEffect(() => {
     void load(status);
@@ -87,10 +99,24 @@ export default function OrdersPage() {
               </div>
               <p className="mt-1 text-xs text-muted">{when(row.startTime)} · {row.versionName}</p>
               <p className="mt-2 font-mono text-sm text-brand">¥{yuan(row.order.payableAmount)}</p>
+              {row.order.orderStatus === 0 ? (
+                <button
+                  type="button"
+                  className="mt-1 text-xs text-rose-600"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    void cancelOrder(row.order.orderNo);
+                  }}
+                >
+                  取消订单
+                </button>
+              ) : null}
             </div>
           </Link>
         ))}
       </div>
+
+      <Toast message={toast} />
     </H5Shell>
   );
 }

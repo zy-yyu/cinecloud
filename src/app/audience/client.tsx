@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, getSession } from "@/lib/client";
 import { H5Shell } from "@/components/h5";
-import { Empty, ErrorBox, Loading, inputClass } from "@/components/ui";
+import { Empty, ErrorBox, Loading } from "@/components/ui";
 
 type Cinema = { cinemaId: number; name: string; address: string };
 type Film = { filmId: number; title: string; poster: string; category: string; duration: number; score: number; actors: string; synopsis: string };
@@ -79,6 +79,7 @@ export default function AudienceHome() {
         </div>
 
         <select
+          aria-label="选择影城"
           className="mt-4 w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-sm text-white outline-none"
           value={cinemaId ?? ""}
           onChange={(event) => {
@@ -139,9 +140,7 @@ export default function AudienceHome() {
         </div>
       </div>
 
-      <div className="px-4 pb-4">
-        <input className={inputClass} readOnly value="选座购票 · 电子票入场 · 会员积分与优惠券" />
-      </div>
+      <p className="px-4 pb-4 text-center text-xs text-muted">选座购票 · 电子票入场 · 会员积分与优惠券</p>
     </H5Shell>
   );
 }

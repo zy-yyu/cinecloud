@@ -76,6 +76,16 @@ export default function TicketPage() {
     }
   }
 
+  async function payNow() {
+    try {
+      await api(`/api/orders/${orderNo}/pay`, { method: "POST", body: JSON.stringify({ payChannel: "WECHAT" }) });
+      setToast("支付成功，电子票已生成");
+      void load();
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "支付失败");
+    }
+  }
+
   async function simulateGate() {
     if (!data?.tickets[0]) return;
     try {
@@ -108,6 +118,10 @@ export default function TicketPage() {
               <Badge tone={data.order.orderStatus}>{data.order.orderStatus === 2 ? "已出票" : data.order.orderStatus === 4 ? "已退款" : "待支付"}</Badge>
             </div>
           </Card>
+
+          {data.order.orderStatus === 0 ? (
+            <Button onClick={payNow}>继续支付 ¥{yuan(data.order.payableAmount)}</Button>
+          ) : null}
 
           {data.tickets.map((ticket) => (
             <Card key={ticket.ticketNo} className="flex flex-col items-center gap-2">
