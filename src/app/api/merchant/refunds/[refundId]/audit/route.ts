@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requirePerm } from "@/lib/api/auth";
 import { withApi, ok, badRequest, forbidden, notFound } from "@/lib/api/result";
 import { readJson } from "@/lib/api/http";
+import { notify } from "@/lib/messages";
 
 /** POST /api/merchant/refunds/{refundId}/audit —— 退票复核：通过则真正退款，驳回则原样保留 */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ refundId: string }> }) {
@@ -28,6 +29,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ refundId: 
         where: { refundId: refund.refundId },
         data: { auditStatus: 2, auditUserId: payload.userId, auditTime: new Date() },
       });
+      if (order.memberId) await notify(order.memberId, 1, "退票申请被驳回", `订单 ${order.orderNo} 的退票申请未通过，如有疑问请联系影城。`);
       return ok({ status: "已驳回" });
     }
 
@@ -57,6 +59,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ refundId: 
         data: { userId: payload.userId, module: "refund", action: `退票复核通过：${refund.refundNo}`, params: String(refund.refundAmount), ip: "", result: 1 },
       });
     });
+
+    if (order.memberId) await notify(order.memberId, 1, "退票已到账", `订单 ${order.orderNo} 已退款 ¥${Number(refund.refundAmount ?? 0)}，退款单 ${refund.refundNo}。`);
 
     return ok({ status: "已退款" });
   });

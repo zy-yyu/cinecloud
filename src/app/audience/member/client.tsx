@@ -13,6 +13,7 @@ type Profile = {
   coupons: { couponId: number; couponName: string; faceValue: number; minAmount: number; effectiveTo: string; daysLeft?: number }[];
   pointLogs: { points: number; changeType: number; remark: string; createTime: string }[];
   balanceLogs: { amount: number; changeType: number; remark: string; createTime: string }[];
+  messages?: { messageId: number; msgType: number; title: string; content: string; readStatus: number; createTime: string }[];
   orderCount: number;
   ticketCount: number;
 };
@@ -26,6 +27,8 @@ export default function MemberPage() {
   const [toast, setToast] = useState<string | null>(null);
   const [recharge, setRecharge] = useState(100);
   const [pwd, setPwd] = useState({ old: "", next: "", confirm: "" });
+  const [messages, setMessages] = useState<{ messageId: number; msgType: number; title: string; content: string; readStatus: number; createTime: string }[]>([]);
+  const [unread, setUnread] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -33,6 +36,9 @@ export default function MemberPage() {
     try {
       const data = await api<Profile>("/api/member/profile");
       const now = Date.now();
+      const inbox = await api<{ unread: number; list: typeof messages }>("/api/member/messages");
+      setMessages(inbox.list);
+      setUnread(inbox.unread);
       setProfile({
         ...data,
         coupons: data.coupons.map((coupon) => ({
@@ -62,6 +68,16 @@ export default function MemberPage() {
       void load();
     } catch (err) {
       setToast(err instanceof Error ? err.message : "充值失败");
+    }
+  }
+
+  async function readAll() {
+    try {
+      await api("/api/member/messages", { method: "POST", body: JSON.stringify({}) });
+      setMessages(messages.map((row) => ({ ...row, readStatus: 1 })));
+      setUnread(0);
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "操作失败");
     }
   }
 
@@ -128,6 +144,23 @@ export default function MemberPage() {
                 </div>
               </div>
             </div>
+
+            <Card className="space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-semibold">消息中心 {unread > 0 ? <span className="ml-1 rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] text-white">{unread}</span> : null}</p>
+                {unread > 0 ? <button type="button" className="text-xs text-brand" onClick={readAll}>全部已读</button> : null}
+              </div>
+              {messages.length === 0 ? <p className="text-xs text-muted">暂无消息</p> : null}
+              {messages.slice(0, 5).map((row) => (
+                <div key={row.messageId} className="rounded-xl border border-line px-3 py-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className={row.readStatus === 0 ? "font-medium" : "text-muted"}>{row.title}</span>
+                    <span className="text-muted">{when(row.createTime)}</span>
+                  </div>
+                  <p className="mt-1 text-muted">{row.content}</p>
+                </div>
+              ))}
+            </Card>
 
             <Card className="space-y-2">
               <p className="text-sm font-semibold">储值卡充值</p>

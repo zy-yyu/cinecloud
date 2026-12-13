@@ -603,3 +603,16 @@ model SysVerifyCode {
   @@index([phone])
   @@map("sys_verify_code")
 }
+
+model Message {
+  messageId Int @id @default(autoincrement()) @map("message_id")
+  memberId Int @map("member_id")
+  msgType Int @default(4) @map("msg_type")
+  title String @db.VarChar(100) @map("title")
+  content String? @db.VarChar(300) @map("content")
+  readStatus Int @default(0) @map("read_status")
+  createTime DateTime? @default(now()) @map("create_time")
+
+  @@index([memberId])
+  @@map("biz_message")
+}

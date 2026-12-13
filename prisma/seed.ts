@@ -100,6 +100,12 @@ async function main() {
   await prisma.balanceLog.create({
     data: { memberId: member1.memberId, changeType: 1, amount: 500, bizNo: "OPEN-001", remark: "开卡充值" },
   });
+  await prisma.message.createMany({
+    data: [
+      { memberId: member1.memberId, msgType: 4, title: "欢迎加入智影云", content: "储值卡已开通，购票享会员折扣，卖品到店可取。", readStatus: 1 },
+      { memberId: member1.memberId, msgType: 3, title: "你有券即将到期", content: "满 50 减 10 的影票券将在 3 天后过期，记得使用。", readStatus: 0 },
+    ],
+  });
 
   // ---------- 定价规则与参数 ----------
   const pricingRules = [

@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/api/auth";
 import { withApi, ok, badRequest } from "@/lib/api/result";
 import { readJson } from "@/lib/api/http";
 import { memberOf } from "@/lib/api/member";
+import { notify } from "@/lib/messages";
 
 /** POST /api/member/recharge —— 储值卡充值（演示环境为模拟到账） */
 export async function POST(req: NextRequest) {
@@ -24,6 +25,8 @@ export async function POST(req: NextRequest) {
       });
       return row;
     });
+
+    await notify(member.memberId, 2, "充值到账", `储值卡充值 ¥${amount.toFixed(2)} 已到账，当前余额 ¥${Number(updated.balance ?? 0).toFixed(2)}。`);
 
     return ok({ balance: Number(updated.balance ?? 0), amount });
   });
