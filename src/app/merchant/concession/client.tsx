@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { merchantNav } from "@/app/merchant/nav";
-import { api, yuan } from "@/lib/client";
+import { api, yuan, when } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
 import { Badge, Button, Card, Empty, ErrorBox, Loading, Toast, inputClass } from "@/components/ui";
 
@@ -27,6 +27,7 @@ export default function ConcessionPage() {
   const [pickupCode, setPickupCode] = useState("");
   const [pickupResult, setPickupResult] = useState<{ orderNo: string; items: { productName: string; quantity: number }[] } | null>(null);
   const [open, setOpen] = useState(false);
+  const [stockLogs, setStockLogs] = useState<{ logId: number; productName: string; changeType: number; quantity: number; stockAfter: number; bizNo: string | null; createTime: string }[]>([]);
   const [form, setForm] = useState({ name: "", category: "小食", price: 15, stock: 50, warnThreshold: 10 });
 
   const load = useCallback(async () => {
@@ -35,6 +36,8 @@ export default function ConcessionPage() {
     setError(null);
     try {
       setProducts(await api<Product[]>("/api/concession/products", { query: { cinemaId } }));
+      const logs = await api<{ list: typeof stockLogs }>("/api/merchant/concession/stock-logs", { query: { cinemaId, pageSize: 10 } });
+      setStockLogs(logs.list);
     } catch (err) {
       setError(err instanceof Error ? err.message : "库存加载失败");
     } finally {
@@ -209,6 +212,25 @@ export default function ConcessionPage() {
           </Card>
         ) : null}
       </div>
+
+      {stockLogs.length > 0 ? (
+        <Card>
+          <h2 className="mb-3 text-sm font-semibold">库存流水</h2>
+          <div className="space-y-1.5">
+            {stockLogs.map((log) => (
+              <div key={log.logId} className="flex items-center justify-between text-xs">
+                <span className="text-muted">
+                  {when(log.createTime)} · {log.productName} · {log.changeType === 1 ? "补货" : log.changeType === 2 ? "售出" : "退款回收"}
+                  {log.bizNo ? ` · ${log.bizNo}` : ""}
+                </span>
+                <span className={log.quantity > 0 ? "text-emerald-600" : "text-rose-600"}>
+                  {log.quantity > 0 ? "+" : ""}{log.quantity} → {log.stockAfter}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
 
       <Toast message={toast} />
     </PcShell>

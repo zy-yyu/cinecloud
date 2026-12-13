@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/api/auth";
 import { withApi, ok, badRequest, forbidden, notFound } from "@/lib/api/result";
 import { readJson } from "@/lib/api/http";
+import { logStock } from "@/lib/stock";
 
 /** POST /api/merchant/concession/products/{productId}/restock —— 补货；库存回到阈值以上自动闭环补货工单 */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ productId: string }> }) {
@@ -44,6 +45,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ productId:
           result: 1,
         },
       });
+
+      await logStock(row.productId, 1, quantity, null, tx);
 
       return row;
     });

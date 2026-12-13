@@ -17,11 +17,11 @@ const dayOffset = (days: number, hour = 0, minute = 0) => {
 async function main() {
   console.log("清空旧数据…");
   const tables = [
-    "sysOperationLog", "sysParam", "sysUserRole", "sysRolePermission", "sysPermission", "sysRole", "sysUser",
+    "sysOperationLog", "sysParam", "sysVerifyCode", "sysUserRole", "sysRolePermission", "sysPermission", "sysRole", "sysUser",
     "payroll", "attendance", "shift", "employee", "workOrder",
     "settlementItem", "settlement", "channel", "review",
-    "concessionItem", "concessionOrder", "concessionProduct",
-    "coupon", "couponTemplate", "allianceMerchant", "pointLog", "member", "memberLevel",
+    "concessionItem", "concessionOrder", "stockLog", "concessionProduct",
+    "coupon", "couponTemplate", "allianceMerchant", "pointLog", "balanceLog", "message", "member", "memberLevel",
     "refund", "changeOrder", "gateLog", "gateDevice", "ticket", "seatLock", "payment", "orderItem", "ticketOrder",
     "screeningSeat", "screening", "schedulePlan", "pricingRule", "filmVersion", "film",
     "hallSeat", "cinemaHall", "cinema",
@@ -341,6 +341,17 @@ async function main() {
   // ---------- 闸机 ----------
   for (const [idx, gate] of ["GATE-HD-01", "GATE-HD-02", "GATE-HD-03"].entries()) {
     await prisma.gateDevice.create({ data: { cinemaId: cinema1.cinemaId, hallId: halls[idx].hallId, deviceSn: gate, ipAddress: `192.168.1.${10 + idx}`, onlineStatus: 1, lastHeartbeat: dayOffset(0) } });
+  }
+
+  // 库存流水样例（历史补货 / 售出）
+  const stockProducts = await prisma.concessionProduct.findMany({ where: { cinemaId: cinema1.cinemaId }, take: 2 });
+  for (const product of stockProducts) {
+    await prisma.stockLog.createMany({
+      data: [
+        { productId: product.productId, changeType: 1, quantity: 120, stockAfter: (product.stock ?? 0) + 15, bizNo: null, createTime: dayOffset(-7) },
+        { productId: product.productId, changeType: 2, quantity: -15, stockAfter: product.stock ?? 0, bizNo: `CF${Date.now()}`, createTime: dayOffset(-1) },
+      ],
+    });
   }
 
   // ---------- 员工与工单 ----------

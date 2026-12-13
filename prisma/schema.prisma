@@ -616,3 +616,16 @@ model Message {
   @@index([memberId])
   @@map("biz_message")
 }
+
+model StockLog {
+  logId Int @id @default(autoincrement()) @map("log_id")
+  productId Int @map("product_id")
+  changeType Int @default(1) @map("change_type")
+  quantity Int @map("quantity")
+  stockAfter Int @map("stock_after")
+  bizNo String? @db.VarChar(40) @map("biz_no")
+  createTime DateTime? @default(now()) @map("create_time")
+
+  @@index([productId])
+  @@map("biz_stock_log")
+}

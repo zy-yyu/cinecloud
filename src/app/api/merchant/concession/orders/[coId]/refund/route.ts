@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/api/auth";
 import { withApi, ok, badRequest, forbidden, notFound } from "@/lib/api/result";
+import { logStock } from "@/lib/stock";
 
 /** POST /api/merchant/concession/orders/{coId}/refund —— 未取货的卖品订单退款并退回库存 */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ coId: string }> }) {
@@ -25,6 +26,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ coId: stri
           where: { productId: item.productId },
           data: { stock: { increment: item.quantity ?? 0 } },
         });
+        await logStock(item.productId, 3, item.quantity ?? 0, order.orderNo, tx);
       }
       await tx.concessionOrder.update({ where: { coId: order.coId }, data: { payStatus: 2 } });
       await tx.sysOperationLog.create({

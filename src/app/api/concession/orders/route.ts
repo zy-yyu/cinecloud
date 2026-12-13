@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/api/auth";
 import { withApi, ok, badRequest, conflict } from "@/lib/api/result";
 import { readJson } from "@/lib/api/http";
+import { logStock } from "@/lib/stock";
 import { memberOf } from "@/lib/api/member";
 import { pickupCode } from "@/lib/rules/ticket";
 
@@ -47,6 +48,7 @@ export async function POST(req: NextRequest) {
         },
       });
       await tx.concessionItem.createMany({ data: rows.map((row) => ({ coId: order.coId, ...row })) });
+      for (const row of rows) await logStock(row.productId, 2, -row.quantity, orderNo, tx);
 
       // 库存告警：低于阈值时生成补货工单
       const lowStock = await tx.concessionProduct.findMany({ where: { cinemaId, status: 1 } });
