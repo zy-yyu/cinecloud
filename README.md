@@ -54,6 +54,8 @@ node scripts/smoke.mjs        # 四端接口冒烟（27 项）
 node scripts/concurrency.mjs  # 200 并发抢 50 座
 node scripts/shots.mjs        # 截图到 _shots/
 node scripts/a11y.mjs         # 无障碍基础检查（需要本机 Chrome/Edge）
+node scripts/perf.mjs         # 首屏性能基线（load ≤ 3s、传输 ≤ 1.8MB）
+pnpm audit --prod --registry=https://registry.npmjs.org   # 依赖漏洞审计
 pnpm exec tsx scripts/sweep-locks.ts    # 释放过期锁座（可挂定时任务）
 pnpm exec tsx scripts/verify-sweep.ts   # 自检：过期锁是否被释放
 ```

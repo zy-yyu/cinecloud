@@ -30,6 +30,7 @@ export default function CheckoutPage() {
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [couponId, setCouponId] = useState<number | undefined>(undefined);
   const [usePoints, setUsePoints] = useState(false);
+  const [channel, setChannel] = useState("WECHAT");
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,7 +76,7 @@ export default function CheckoutPage() {
         method: "POST",
         body: JSON.stringify({ screeningId, seatIds, couponId, usePoints }),
       });
-      await api(`/api/orders/${created.orderNo}/pay`, { method: "POST", body: JSON.stringify({ payChannel: "WECHAT" }) });
+      await api(`/api/orders/${created.orderNo}/pay`, { method: "POST", body: JSON.stringify({ payChannel: channel }) });
       router.push(`/audience/tickets/${created.orderNo}`);
     } catch (err) {
       setToast(err instanceof Error ? err.message : "支付失败");
@@ -151,6 +152,26 @@ export default function CheckoutPage() {
                   }}
                 />
               </label>
+            </Card>
+
+            <Card className="space-y-2">
+              <p className="text-sm font-semibold">支付方式</p>
+              <div className="flex gap-2">
+                {[
+                  { value: "WECHAT", label: "微信" },
+                  { value: "ALIPAY", label: "支付宝" },
+                  { value: "BALANCE", label: "储值卡余额" },
+                ].map((item) => (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() => setChannel(item.value)}
+                    className={`min-h-10 flex-1 rounded-xl text-xs ${channel === item.value ? "bg-brand text-white" : "bg-surface text-muted"}`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
             </Card>
 
             {left > 0 || !expireAt ? (

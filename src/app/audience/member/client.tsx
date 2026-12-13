@@ -87,6 +87,10 @@ export default function MemberPage() {
                   <p className="text-xs text-white/50">积分</p>
                 </div>
                 <div>
+                  <p className="font-mono text-lg">¥{profile.member.balance.toFixed(2)}</p>
+                  <p className="text-xs text-white/50">储值余额</p>
+                </div>
+                <div>
                   <p className="font-mono text-lg">{profile.coupons.length}</p>
                   <p className="text-xs text-white/50">可用券</p>
                 </div>

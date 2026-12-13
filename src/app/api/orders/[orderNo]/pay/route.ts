@@ -29,7 +29,17 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ orderNo: s
     const seatIds = order.items.map((item) => item.seatId).filter((id): id is number => id !== null);
     const now = new Date();
 
+    const payChannel = body.payChannel ?? "WECHAT";
+
     const result = await prisma.$transaction(async (tx) => {
+      // 储值卡余额支付：条件扣减，余额不足直接失败
+      if (payChannel === "BALANCE") {
+        const amount = Number(order.payableAmount ?? 0);
+        const deducted = await tx.$executeRaw`
+          UPDATE biz_member SET balance = balance - ${amount}
+           WHERE member_id = ${member.memberId} AND balance >= ${amount}`;
+        if (deducted === 0) throw badRequest("储值卡余额不足，请换一种支付方式");
+      }
       const occupied = await tx.$executeRaw`
         UPDATE biz_screening_seat
            SET sale_status = 2, order_id = ${order.orderId}, version = version + 1
@@ -40,13 +50,13 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ orderNo: s
 
       await tx.ticketOrder.update({
         where: { orderId: order.orderId },
-        data: { payStatus: 1, orderStatus: 2, payChannel: body.payChannel ?? "WECHAT", payTime: now },
+        data: { payStatus: 1, orderStatus: 2, payChannel, payTime: now },
       });
 
       await tx.payment.create({
         data: {
           orderNo,
-          payChannel: body.payChannel ?? "WECHAT",
+          payChannel,
           tradeNo: `TRADE${Date.now()}`,
           amount: order.payableAmount,
           payStatus: 1,
@@ -116,7 +126,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ orderNo: s
         });
       }
 
-      return { payChannel: body.payChannel ?? "WECHAT", payTime: now };
+      return { payChannel, payTime: now };
     });
 
     return ok({ orderNo, orderStatus: 2, payChannel: result.payChannel, payTime: result.payTime });
