@@ -6,7 +6,7 @@ import { api, getSession } from "@/lib/client";
 import { H5Shell, H5Header } from "@/components/h5";
 import { Empty, ErrorBox, Loading } from "@/components/ui";
 
-type Coupon = { couponId: number; couponName: string; faceValue: number; minAmount: number; effectiveTo: string; status: "usable" | "used" | "expired" };
+type Coupon = { couponId: number; couponName: string; faceValue: number; minAmount: number; effectiveTo: string; status: "usable" | "used" | "expired"; daysLeft?: number };
 
 const TABS = [
   { value: "usable", label: "可用" },
@@ -27,7 +27,10 @@ export default function CouponsPage() {
       return;
     }
     api<Coupon[]>("/api/member/coupons")
-      .then(setCoupons)
+      .then((list) => {
+        const now = Date.now();
+        setCoupons(list.map((coupon) => ({ ...coupon, daysLeft: Math.ceil((new Date(coupon.effectiveTo).getTime() - now) / 86_400_000) })));
+      })
       .catch((err) => setError(err instanceof Error ? err.message : "加载失败"))
       .finally(() => setLoading(false));
   }, [router]);
@@ -68,6 +71,9 @@ export default function CouponsPage() {
             <div className="flex-1 px-3 py-3">
               <p className="text-sm font-medium">{coupon.couponName}</p>
               <p className="mt-1 text-xs text-muted">有效期至 {coupon.effectiveTo?.slice(0, 10)}</p>
+              {tab === "usable" && (coupon.daysLeft ?? 99) <= 3 ? (
+                <p className="mt-1 text-xs text-amber-600">{(coupon.daysLeft ?? 0) <= 1 ? "即将到期" : `${coupon.daysLeft} 天后过期`}</p>
+              ) : null}
               {tab !== "usable" ? (
                 <p className="mt-2 text-xs text-muted">{tab === "used" ? "已使用" : "已过期"}</p>
               ) : (

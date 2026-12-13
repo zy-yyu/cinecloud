@@ -18,7 +18,7 @@ type Order = {
 
 export default function SnacksPage() {
   const router = useRouter();
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [orders, setOrders] = useState<(Order & { hoursLeft: number })[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,7 +28,10 @@ export default function SnacksPage() {
       return;
     }
     api<Order[]>("/api/concession/orders")
-      .then(setOrders)
+      .then((list) => {
+        const now = Date.now();
+        setOrders(list.map((order) => ({ ...order, hoursLeft: Math.floor((new Date(order.createTime).getTime() + 24 * 3_600_000 - now) / 3_600_000) })));
+      })
       .catch((err) => setError(err instanceof Error ? err.message : "加载失败"))
       .finally(() => setLoading(false));
   }, [router]);
@@ -54,7 +57,7 @@ export default function SnacksPage() {
 
             {order.pickupStatus === 0 ? (
               <div className="rounded-2xl bg-brand-soft py-3 text-center">
-                <p className="text-xs text-brand">凭取货码到卖品区取货</p>
+                <p className="text-xs text-brand">{order.hoursLeft > 0 ? `凭取货码到卖品区取货（${order.hoursLeft} 小时内有效）` : "取货码已过期，请联系影城"}</p>
                 <p className="mt-1 font-mono text-2xl tracking-[0.35em] text-brand">{order.pickupCode}</p>
               </div>
             ) : null}
