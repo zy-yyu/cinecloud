@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { md5Check, qrContent, ticketNoOf, validWindow } from "./ticket";
+import { md5Check, pickupCode, qrContent, ticketNoOf, validWindow } from "./ticket";
 
 describe("电子票", () => {
   it("票号 = T + 订单号 + 两位序号", () => {
     expect(ticketNoOf("TK20261214000000001", 0)).toBe("TTK2026121400000000101");
     expect(ticketNoOf("TK20261214000000001", 11)).toBe("TTK2026121400000000112");
+  });
+
+  it("取货码为 6 位数字", () => {
+    for (let i = 0; i < 50; i += 1) expect(pickupCode()).toMatch(/^\d{6}$/);
   });
 
   it("校验串为 32 位 MD5，二维码内容为 票号|校验串", () => {

@@ -9,9 +9,16 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ woId: stri
     await requirePerm(req, "staff:workorder", 3, 2, 9);
     const { woId } = await ctx.params;
 
-    // 待接单(0) 与已超时(3) 都可以接：超时工单允许共享员工补位
+    // 待接单(0) 与已超时(3) 都可以接：超时工单允许共享员工补位。
+    // 补位时把已过期的计划时间顺延 2 小时，否则下一轮超时扫描会立刻把它重新标成超时。
     const updated = await prisma.$executeRaw`
-      UPDATE biz_work_order SET wo_status = 1 WHERE wo_id = ${Number(woId)} AND wo_status IN (0, 3)`;
+      UPDATE biz_work_order
+         SET wo_status = 1,
+             plan_time = CASE
+               WHEN plan_time IS NULL OR plan_time < now() THEN now() + interval '2 hours'
+               ELSE plan_time
+             END
+       WHERE wo_id = ${Number(woId)} AND wo_status IN (0, 3)`;
     if (updated === 0) {
       const exists = await prisma.workOrder.findUnique({ where: { woId: Number(woId) } });
       if (!exists) throw notFound("工单不存在");
