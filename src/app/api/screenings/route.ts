@@ -8,6 +8,7 @@ export async function GET(req: NextRequest) {
   return withApi(async () => {
     const filmId = queryInt(req, "filmId");
     if (!filmId) throw badRequest("filmId 不能为空");
+    const cinemaId = queryInt(req, "cinemaId");
     const date = req.nextUrl.searchParams.get("date");
 
     const dayStart = date ? new Date(`${date}T00:00:00`) : new Date();
@@ -16,7 +17,7 @@ export async function GET(req: NextRequest) {
     dayEnd.setDate(dayEnd.getDate() + 1);
 
     const list = await prisma.screening.findMany({
-      where: { filmId, status: 1, startTime: { gte: dayStart, lt: dayEnd } },
+      where: { filmId, status: 1, ...(cinemaId ? { cinemaId } : {}), startTime: { gte: dayStart, lt: dayEnd } },
       orderBy: { startTime: "asc" },
       select: {
         screeningId: true, startTime: true, endTime: true, versionName: true,

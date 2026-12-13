@@ -11,7 +11,7 @@ type Aftersale = {
   refundFee: number;
   changeCount: number;
   abnormalAccounts: { orderNo: string; count: number }[];
-  refunds: { refundNo: string; orderNo: string; hoursBefore: number; feeRate: number; refundFee: number; refundAmount: number; applyTime: string }[];
+  refunds: { refundId: number; auditStatus: number; refundNo: string; orderNo: string; hoursBefore: number; feeRate: number; refundFee: number; refundAmount: number; applyTime: string }[];
 };
 
 
@@ -38,6 +38,15 @@ export default function AftersalePage() {
     if (session) void load();
   }, [session, load]);
 
+  async function auditRefund(refundId: number, pass: boolean) {
+    try {
+      await api(`/api/merchant/refunds/${refundId}/audit`, { method: "POST", body: JSON.stringify({ pass }) });
+      void load();
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "操作失败");
+    }
+  }
+
   return (
     <PcShell title="影院运营端" items={merchantNav}>
       <div className="space-y-4">
@@ -62,6 +71,25 @@ export default function AftersalePage() {
                 </div>
               ))}
             </Card>
+
+            {data.refunds.some((row) => row.auditStatus === 0) ? (
+              <Card>
+                <h2 className="mb-3 text-sm font-semibold">待复核退票</h2>
+                <div className="space-y-2">
+                  {data.refunds.filter((row) => row.auditStatus === 0).map((row) => (
+                    <div key={row.refundId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs">
+                      <span className="font-mono">{row.refundNo}</span>
+                      <span className="text-muted">订单 {row.orderNo}</span>
+                      <span className="font-mono">实退 ¥{yuan(row.refundAmount)}</span>
+                      <div className="flex gap-2">
+                        <button type="button" className="text-brand" onClick={() => auditRefund(row.refundId, true)}>通过</button>
+                        <button type="button" className="text-rose-600" onClick={() => auditRefund(row.refundId, false)}>驳回</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            ) : null}
 
             <Card>
               <h2 className="mb-3 text-sm font-semibold">退票明细</h2>

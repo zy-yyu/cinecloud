@@ -29,6 +29,8 @@ export async function GET(req: NextRequest) {
       changeCount: changes.length,
       abnormalAccounts: [...abnormal.entries()].filter(([, count]) => count >= 3).map(([orderNo, count]) => ({ orderNo, count })),
       refunds: refunds.map((refund) => ({
+        refundId: refund.refundId,
+        auditStatus: refund.auditStatus,
         refundNo: refund.refundNo,
         orderNo: refund.orderNo,
         hoursBefore: Number(refund.hoursBefore ?? 0),

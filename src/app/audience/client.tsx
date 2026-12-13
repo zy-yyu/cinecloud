@@ -49,7 +49,8 @@ export default function AudienceHome() {
       .then((list) => {
         if (!alive) return;
         setCinemas(list);
-        const first = list[0]?.cinemaId ?? null;
+        const saved = Number(window.localStorage.getItem("cinecloud.cinema") ?? 0);
+        const first = list.find((cinema) => cinema.cinemaId === saved)?.cinemaId ?? list[0]?.cinemaId ?? null;
         setCinemaId(first);
         void load(first, "");
       })
@@ -85,6 +86,7 @@ export default function AudienceHome() {
           onChange={(event) => {
             const next = Number(event.target.value);
             setCinemaId(next);
+            window.localStorage.setItem("cinecloud.cinema", String(next));
             void load(next, keyword);
           }}
         >

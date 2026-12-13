@@ -33,7 +33,8 @@ export default function FilmDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const list = await api<Screening[]>("/api/screenings", { query: { filmId, date: day } });
+      const cinemaId = Number(window.localStorage.getItem("cinecloud.cinema") ?? 0);
+      const list = await api<Screening[]>("/api/screenings", { query: { filmId, date: day, cinemaId: cinemaId || undefined } });
       setScreenings(list);
     } catch (err) {
       setError(err instanceof Error ? err.message : "场次加载失败");
