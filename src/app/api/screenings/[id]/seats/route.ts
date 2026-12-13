@@ -1,7 +1,6 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { withApi, ok, notFound } from "@/lib/api/result";
-import { seatPrice } from "@/lib/rules/pricing";
 import { sweepExpired } from "@/lib/seats/sweep";
 
 /** GET /api/screenings/{id}/seats —— 座位图（含价格与状态） */
@@ -46,7 +45,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
           colNo: meta?.colNo ?? 0,
           seatType: seat.seatType,
           saleStatus: seat.saleStatus,
-          price: seatPrice(Number(screening.basePrice), seat.seatType ?? 1, screening.startTime),
+          price: Number(seat.price),
         };
       }),
     });

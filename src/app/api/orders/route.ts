@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/api/auth";
 import { withApi, ok, badRequest, conflict, notFound } from "@/lib/api/result";
 import { readJson, queryInt, formatDateTime } from "@/lib/api/http";
 import { memberOf } from "@/lib/api/member";
-import { quote, seatPrice } from "@/lib/rules/pricing";
+import { quote } from "@/lib/rules/pricing";
 import { orderNo as makeOrderNo } from "@/lib/rules/ticket";
 
 const ORDER_TTL_MINUTES = 15;
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
       if (!couponRow) throw badRequest("优惠券不可用");
     }
 
-    const prices = seats.map((seat) => seatPrice(Number(screening.basePrice), seat.seatType ?? 1, screening.startTime));
+    const prices = seats.map((seat) => Number(seat.price));
     const result = quote({
       seatPrices: prices,
       startTime: screening.startTime,

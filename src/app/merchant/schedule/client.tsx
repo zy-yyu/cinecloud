@@ -6,7 +6,19 @@ import { PcShell, useSessionGuard } from "@/components/pc";
 import { merchantNav } from "@/app/merchant/nav";
 import { Button, Card, Empty, ErrorBox, Loading, Toast } from "@/components/ui";
 
-type Row = { screeningId: number; startTime: string; endTime: string; title: string; hallName: string; versionName: string; soldCount: number; totalSeat: number; status: number; cancellable?: boolean };
+type Row = {
+  screeningId: number;
+  startTime: string;
+  endTime: string;
+  title: string;
+  hallName: string;
+  versionName: string;
+  basePrice: number;
+  soldCount: number;
+  totalSeat: number;
+  status: number;
+  cancellable?: boolean;
+};
 type Draft = {
   planDate: string;
   algorithm: string;
@@ -25,12 +37,14 @@ export default function SchedulePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [prices, setPrices] = useState<Record<number, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const list = await api<Row[]>("/api/merchant/schedule", { query: { cinemaId, date } });
+      setPrices(Object.fromEntries(list.map((row) => [row.screeningId, String(row.basePrice ?? "")])));
       const now = Date.now();
       setRows(list.map((row) => ({ ...row, cancellable: row.status === 1 && new Date(row.startTime).getTime() > now })));
     } catch (err) {
@@ -81,6 +95,19 @@ export default function SchedulePage() {
     }
   }
 
+  async function savePrice(screeningId: number) {
+    try {
+      const result = await api<{ updatedSeats: number }>(`/api/merchant/screenings/${screeningId}/price`, {
+        method: "POST",
+        body: JSON.stringify({ basePrice: Number(prices[screeningId]) }),
+      });
+      setToast(`已改价，${result.updatedSeats} 个未售座位同步更新`);
+      void load();
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "改价失败");
+    }
+  }
+
   async function generate() {
     try {
       const data = await api<Draft>("/api/merchant/schedule/draft", { query: { cinemaId } });
@@ -119,6 +146,18 @@ export default function SchedulePage() {
                     <div className="h-full rounded-full bg-emerald-500" style={{ width: `${row.totalSeat === 0 ? 0 : Math.round((row.soldCount / row.totalSeat) * 100)}%` }} />
                   </div>
                   <span className="w-16 text-right font-mono text-xs">{row.soldCount}/{row.totalSeat}</span>
+                  <span className="flex items-center gap-1">
+                    <span className="text-xs text-muted">¥</span>
+                    <input
+                      className="w-14 rounded-lg border border-line px-1.5 py-0.5 text-right font-mono text-xs"
+                      value={prices[row.screeningId] ?? ""}
+                      disabled={!row.cancellable}
+                      onChange={(event) => setPrices({ ...prices, [row.screeningId]: event.target.value })}
+                    />
+                    {row.cancellable ? (
+                      <button type="button" className="text-xs text-brand" onClick={() => savePrice(row.screeningId)}>改价</button>
+                    ) : null}
+                  </span>
                   {row.cancellable ? (
                     <button type="button" className="text-xs text-rose-600" onClick={() => cancelScreening(row.screeningId, row.title)}>
                       取消

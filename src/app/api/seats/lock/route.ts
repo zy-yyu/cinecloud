@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { requireToken } from "@/lib/api/auth";
 import { withApi, ok, badRequest, conflict, notFound } from "@/lib/api/result";
 import { readJson } from "@/lib/api/http";
-import { seatPrice, quote } from "@/lib/rules/pricing";
+import { quote } from "@/lib/rules/pricing";
 import { memberOf } from "@/lib/api/member";
 import { sweepExpired } from "@/lib/seats/sweep";
 
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
 
     const seats = await prisma.screeningSeat.findMany({ where: { id: { in: seatIds } }, orderBy: { seatNo: "asc" } });
     const price = quote({
-      seatPrices: seats.map((seat) => seatPrice(Number(screening.basePrice), seat.seatType ?? 1, screening.startTime)),
+      seatPrices: seats.map((seat) => Number(seat.price)),
       startTime: screening.startTime,
       discountRate: 1,
       points: 0,

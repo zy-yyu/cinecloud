@@ -8,6 +8,15 @@ export async function GET(req: NextRequest) {
   return withApi(async () => {
     await requireRole(req, 9);
     const list = await prisma.channel.findMany({ orderBy: { channelId: "asc" } });
-    return ok(list.map((channel) => ({ name: channel.name, channelType: channel.channelType, shareRate: Number(channel.shareRate ?? 0), balance: Number(channel.balance ?? 0), prepaidTickets: channel.prepaidTickets })));
+    return ok(
+      list.map((channel) => ({
+        channelId: channel.channelId,
+        name: channel.name,
+        channelType: channel.channelType,
+        shareRate: Number(channel.shareRate ?? 0),
+        balance: Number(channel.balance ?? 0),
+        prepaidTickets: channel.prepaidTickets ?? 0,
+      })),
+    );
   });
 }

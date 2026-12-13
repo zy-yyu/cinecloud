@@ -5,7 +5,6 @@ import { withApi, ok, badRequest, notFound } from "@/lib/api/result";
 import { queryInt } from "@/lib/api/http";
 import { memberOf } from "@/lib/api/member";
 import { quoteChange } from "@/lib/rules/after-sale";
-import { seatPrice } from "@/lib/rules/pricing";
 
 /** GET /api/after-sale/change/preview?orderNo=&targetScreeningId= */
 export async function GET(req: NextRequest) {
@@ -34,10 +33,7 @@ export async function GET(req: NextRequest) {
     });
     if (targetSeats.length < order.items.length) throw badRequest("目标场次余座不足");
 
-    const targetAmount = targetSeats.reduce(
-      (sum, seat) => sum + seatPrice(Number(target.basePrice), seat.seatType ?? 1, target.startTime),
-      0,
-    );
+    const targetAmount = targetSeats.reduce((sum, seat) => sum + Number(seat.price), 0);
 
     const result = quoteChange(Number(order.payableAmount), order.screening!.startTime, targetAmount);
     return ok({ ...result, target: { screeningId: target.screeningId, startTime: target.startTime, versionName: target.versionName } });

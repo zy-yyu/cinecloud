@@ -8,7 +8,7 @@ import { Badge, Card, Empty, ErrorBox, Loading } from "@/components/ui";
 
 type Log = { user_name: string; module: string; action: string; ip: string; create_time: string };
 type Role = { roleCode: string; roleName: string; dataScope: string };
-type Channel = { name: string; channelType: number; shareRate: number; balance: number; prepaidTickets: number };
+type Channel = { channelId: number; name: string; channelType: number; shareRate: number; balance: number; prepaidTickets: number };
 type Coupon = { coupon_id: number; coupon_name: string; nickname: string; use_status: number };
 
 const tabs = [
@@ -27,8 +27,23 @@ export default function SystemPage() {
   const [roles, setRoles] = useState<Role[]>([]);
   const [channels, setChannels] = useState<Channel[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [topup, setTopup] = useState<Record<number, { tickets: string; amount: string }>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const doTopup = useCallback(async (channelId: number) => {
+    const draft = topup[channelId] ?? { tickets: "", amount: "" };
+    try {
+      await api(`/api/admin/channels/${channelId}/topup`, {
+        method: "POST",
+        body: JSON.stringify({ tickets: Number(draft.tickets || 0), amount: Number(draft.amount || 0) }),
+      });
+      setChannels(await api<Channel[]>("/api/admin/channels"));
+      setTopup({ ...topup, [channelId]: { tickets: "", amount: "" } });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "充值失败");
+    }
+  }, [topup]);
 
   const verifyCoupon = useCallback(async (couponId: number) => {
     try {
@@ -129,14 +144,30 @@ export default function SystemPage() {
           <Card>
             <h2 className="mb-3 text-sm font-semibold">分销渠道</h2>
             {channels.length === 0 ? <Empty title="暂无渠道" hint="本期分销端只保留接口" /> : null}
-            {channels.map((channel) => (
-              <div key={channel.name} className="flex items-center justify-between border-b border-line py-2 text-xs last:border-0">
-                <span>{channel.name}</span>
-                <span className="text-muted">分账 {(channel.shareRate * 100).toFixed(1)}%</span>
-                <span className="font-mono">余额 ¥{yuan(channel.balance)}</span>
-                <span className="text-muted">预付票 {channel.prepaidTickets} 张</span>
-              </div>
-            ))}
+            {channels.map((channel) => {
+              const draft = topup[channel.channelId] ?? { tickets: "", amount: "" };
+              return (
+                <div key={channel.channelId} className="flex flex-wrap items-center gap-2 border-b border-line py-2 text-xs last:border-0">
+                  <span className="w-32 truncate">{channel.name}</span>
+                  <span className="text-muted">分账 {(channel.shareRate * 100).toFixed(1)}%</span>
+                  <span className="font-mono">余额 ¥{yuan(channel.balance)}</span>
+                  <span className="text-muted">预付票 {channel.prepaidTickets} 张</span>
+                  <input
+                    className="w-16 rounded-lg border border-line px-2 py-1 text-right"
+                    placeholder="票数"
+                    value={draft.tickets}
+                    onChange={(event) => setTopup({ ...topup, [channel.channelId]: { ...draft, tickets: event.target.value } })}
+                  />
+                  <input
+                    className="w-20 rounded-lg border border-line px-2 py-1 text-right"
+                    placeholder="金额"
+                    value={draft.amount}
+                    onChange={(event) => setTopup({ ...topup, [channel.channelId]: { ...draft, amount: event.target.value } })}
+                  />
+                  <button type="button" className="text-brand" onClick={() => doTopup(channel.channelId)}>充值</button>
+                </div>
+              );
+            })}
           </Card>
         ) : null}
 

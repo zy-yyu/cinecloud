@@ -248,6 +248,27 @@ if (cancelTarget) {
   check("T46", "取消场次", false, "明天没有可取消的场次");
 }
 
+console.log("== 场次改价（运营） ==");
+const priceList = await call("/api/merchant/schedule", { token: merchant.token, query: { cinemaId: merchant.cinemaId, date: tomorrowStr } });
+const priceRows = (priceList.data ?? []).filter((row) => row.status === 1 && row.soldCount > 0);
+if (priceRows[0]) {
+  const before = await call(`/api/screenings/${priceRows[0].screeningId}/seats`);
+  const soldSeat = before.data.seats.find((seat) => seat.saleStatus === 2);
+  const freeSeat = before.data.seats.find((seat) => seat.saleStatus === 0);
+  const change = await call(`/api/merchant/screenings/${priceRows[0].screeningId}/price`, { method: "POST", token: merchant.token, body: { basePrice: 88 } });
+  const after = await call(`/api/screenings/${priceRows[0].screeningId}/seats`);
+  const soldAfter = after.data.seats.find((seat) => seat.id === soldSeat?.id);
+  const freeAfter = after.data.seats.find((seat) => seat.id === freeSeat?.id);
+  check(
+    "T47",
+    "改价只影响未售座位",
+    change.code === 0 && soldAfter?.price === soldSeat?.price && freeAfter?.price !== freeSeat?.price,
+    `已售 ${soldSeat?.price} → ${soldAfter?.price}，未售 ${freeSeat?.price} → ${freeAfter?.price}`,
+  );
+} else {
+  check("T47", "改价", false, "没有可改价的场次");
+}
+
 console.log("== M6 员工端 ==");
 const me = await call("/api/staff/me", { token: staff.token });
 const bench = await call("/api/staff/workbench", { token: staff.token, query: { empId: me.data.empId } });

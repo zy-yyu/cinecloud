@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/api/auth";
 import { withApi, ok, badRequest, notFound } from "@/lib/api/result";
 import { readJson } from "@/lib/api/http";
 import { memberOf } from "@/lib/api/member";
-import { quote, seatPrice } from "@/lib/rules/pricing";
+import { quote } from "@/lib/rules/pricing";
 
 /** POST /api/orders/quote —— 试算不落库 */
 export async function POST(req: NextRequest) {
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
       coupon = { faceValue: Number(row.faceValue ?? 0), minAmount: Number(row.minAmount ?? 0) };
     }
 
-    const prices = seats.map((seat) => seatPrice(Number(screening.basePrice), seat.seatType ?? 1, screening.startTime));
+    const prices = seats.map((seat) => Number(seat.price));
     const result = quote({
       seatPrices: prices,
       startTime: screening.startTime,

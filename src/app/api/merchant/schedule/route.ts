@@ -31,6 +31,7 @@ export async function GET(req: NextRequest) {
         title: item.film.title,
         hallName: item.hall.hallName,
         versionName: item.versionName,
+        basePrice: Number(item.basePrice),
         soldCount: item.soldCount,
         totalSeat: item.totalSeat,
         status: item.status,

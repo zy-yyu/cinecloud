@@ -311,6 +311,14 @@ async function main() {
     await prisma.concessionProduct.create({ data: { cinemaId: cinema1.cinemaId, ...product, status: 1 } });
   }
 
+  // ---------- 分销渠道 ----------
+  for (const channel of [
+    { name: "猫眼电影", channelType: 1, shareRate: 0.06, balance: 12000, prepaidTickets: 200, status: 1 },
+    { name: "淘票票", channelType: 1, shareRate: 0.05, balance: 8000, prepaidTickets: 150, status: 1 },
+  ]) {
+    await prisma.channel.create({ data: channel });
+  }
+
   // ---------- 闸机 ----------
   for (const [idx, gate] of ["GATE-HD-01", "GATE-HD-02", "GATE-HD-03"].entries()) {
     await prisma.gateDevice.create({ data: { cinemaId: cinema1.cinemaId, hallId: halls[idx].hallId, deviceSn: gate, ipAddress: `192.168.1.${10 + idx}`, onlineStatus: 1, lastHeartbeat: dayOffset(0) } });
