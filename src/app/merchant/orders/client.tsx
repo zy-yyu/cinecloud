@@ -11,11 +11,21 @@ type Order = {
   nickname: string;
   payable_amount: number;
   order_status: number;
+  pay_channel: string | null;
   create_time: string;
   title: string;
 };
 
+const CHANNEL: Record<string, string> = { WECHAT: "微信", ALIPAY: "支付宝", BALANCE: "储值卡" };
+
 const STATUS: Record<number, string> = { 0: "待支付", 2: "已出票", 4: "已退款", 5: "已关闭", 6: "已改签" };
+
+const channels = [
+  { value: undefined, label: "全部渠道" },
+  { value: "WECHAT", label: "微信" },
+  { value: "ALIPAY", label: "支付宝" },
+  { value: "BALANCE", label: "储值卡" },
+];
 
 const filters = [
   { value: undefined, label: "全部" },
@@ -30,6 +40,7 @@ export default function MerchantOrdersPage() {
   const cinemaId = session?.cinemaId ?? 0;
   const [orders, setOrders] = useState<Order[]>([]);
   const [status, setStatus] = useState<number | undefined>(undefined);
+  const [channel, setChannel] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,13 +49,13 @@ export default function MerchantOrdersPage() {
     setLoading(true);
     setError(null);
     try {
-      setOrders(await api<Order[]>("/api/merchant/orders", { query: { cinemaId, status } }));
+      setOrders(await api<Order[]>("/api/merchant/orders", { query: { cinemaId, status, channel } }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "订单加载失败");
     } finally {
       setLoading(false);
     }
-  }, [cinemaId, status]);
+  }, [cinemaId, status, channel]);
 
   useEffect(() => {
     if (session) void load();
@@ -80,6 +91,17 @@ export default function MerchantOrdersPage() {
               {item.label}
             </button>
           ))}
+          <span className="mx-1 h-5 w-px bg-line" />
+          {channels.map((item) => (
+            <button
+              key={String(item.value)}
+              type="button"
+              onClick={() => setChannel(item.value)}
+              className={`min-h-9 rounded-xl px-3 text-xs ${channel === item.value ? "bg-brand text-white" : "bg-surface text-muted"}`}
+            >
+              {item.label}
+            </button>
+          ))}
           <Button variant="ghost" onClick={load}>刷新</Button>
         </Card>
 
@@ -97,6 +119,7 @@ export default function MerchantOrdersPage() {
                     <th className="py-2">影片</th>
                     <th className="py-2">会员</th>
                     <th className="py-2">金额</th>
+                    <th className="py-2">渠道</th>
                     <th className="py-2">状态</th>
                     <th className="py-2">下单时间</th>
                   </tr>
@@ -108,6 +131,7 @@ export default function MerchantOrdersPage() {
                       <td className="py-2">{order.title}</td>
                       <td className="py-2 text-muted">{order.nickname || "-"}</td>
                       <td className="py-2 font-mono">¥{yuan(order.payable_amount)}</td>
+                      <td className="py-2 text-muted">{CHANNEL[order.pay_channel ?? ""] ?? "-"}</td>
                       <td className="py-2"><Badge tone={order.order_status}>{STATUS[order.order_status] ?? order.order_status}</Badge></td>
                       <td className="py-2 text-muted">{when(order.create_time)}</td>
                     </tr>

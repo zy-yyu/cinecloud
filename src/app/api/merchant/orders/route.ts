@@ -11,9 +11,10 @@ export async function GET(req: NextRequest) {
     const cinemaId = queryInt(req, "cinemaId");
     if (!cinemaId) throw badRequest("cinemaId 不能为空");
     const status = queryInt(req, "status");
+    const channel = req.nextUrl.searchParams.get("channel")?.trim();
 
     const list = await prisma.ticketOrder.findMany({
-      where: { cinemaId, ...(status !== undefined ? { orderStatus: status } : {}) },
+      where: { cinemaId, ...(status !== undefined ? { orderStatus: status } : {}), ...(channel ? { payChannel: channel } : {}) },
       orderBy: { createTime: "desc" },
       take: 100,
       include: { member: true, screening: { include: { film: true } } },
@@ -25,6 +26,7 @@ export async function GET(req: NextRequest) {
         nickname: order.member?.nickname ?? "",
         payable_amount: Number(order.payableAmount),
         order_status: order.orderStatus,
+        pay_channel: order.payChannel,
         create_time: order.createTime,
         title: order.screening?.film.title ?? "",
       })),

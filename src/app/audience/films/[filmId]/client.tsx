@@ -91,20 +91,36 @@ export default function FilmDetailPage() {
         {error ? <ErrorBox message={error} onRetry={() => loadScreenings(date)} /> : null}
         {!loading && !error && screenings.length === 0 ? <Empty title="当天暂无场次" hint="换个日期看看" /> : null}
 
-        {screenings.map((item) => (
-          <Link key={item.screeningId} href={`/audience/screenings/${item.screeningId}`} className="flex items-center justify-between rounded-2xl bg-white p-4 shadow-sm">
-            <div>
-              <p className="font-mono text-lg font-semibold">{when(item.startTime).slice(-5)}</p>
-              <p className="mt-1 text-xs text-muted">
-                {item.versionName} · 余票 {item.remain}
-              </p>
+        {screenings.map((item) => {
+          const soldOut = item.remain <= 0;
+          const tight = !soldOut && item.remain <= 10;
+          const card = (
+            <>
+              <div>
+                <p className="font-mono text-lg font-semibold">{when(item.startTime).slice(-5)}</p>
+                <p className="mt-1 flex items-center gap-2 text-xs text-muted">
+                  <span>{item.versionName} · 余票 {item.remain}</span>
+                  {soldOut ? <span className="rounded-full bg-rose-50 px-2 py-0.5 text-rose-600">满场</span> : null}
+                  {tight ? <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">余票紧张</span> : null}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="font-mono text-base font-semibold text-brand">¥{yuan(item.basePrice)}</p>
+                <p className="mt-1 text-xs text-muted">{soldOut ? "已售罄" : "起"}</p>
+              </div>
+            </>
+          );
+
+          return soldOut ? (
+            <div key={item.screeningId} aria-disabled className="flex items-center justify-between rounded-2xl bg-white p-4 opacity-50 shadow-sm">
+              {card}
             </div>
-            <div className="text-right">
-              <p className="font-mono text-base font-semibold text-brand">¥{yuan(item.basePrice)}</p>
-              <p className="mt-1 text-xs text-muted">起</p>
-            </div>
-          </Link>
-        ))}
+          ) : (
+            <Link key={item.screeningId} href={`/audience/screenings/${item.screeningId}`} className="flex items-center justify-between rounded-2xl bg-white p-4 shadow-sm">
+              {card}
+            </Link>
+          );
+        })}
       </div>
     </H5Shell>
   );
