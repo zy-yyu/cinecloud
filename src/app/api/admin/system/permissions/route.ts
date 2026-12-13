@@ -8,6 +8,6 @@ export async function GET(req: NextRequest) {
   return withApi(async () => {
     await requireRole(req, 9);
     const list = await prisma.sysPermission.findMany({ orderBy: { permId: "asc" } });
-    return ok(list.map((perm) => ({ permCode: perm.permCode, permName: perm.permName, module: perm.module })));
+    return ok(list.map((perm) => ({ permId: perm.permId, permCode: perm.permCode, permName: perm.permName, module: perm.module })));
   });
 }

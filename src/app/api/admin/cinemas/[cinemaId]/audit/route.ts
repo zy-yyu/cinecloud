@@ -1,13 +1,13 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireRole } from "@/lib/api/auth";
+import { requirePerm } from "@/lib/api/auth";
 import { withApi, ok, badRequest, notFound } from "@/lib/api/result";
 import { readJson } from "@/lib/api/http";
 
 /** POST /api/admin/cinemas/{cinemaId}/audit —— 审核影城 */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ cinemaId: string }> }) {
   return withApi(async () => {
-    const payload = await requireRole(req, 9);
+    const payload = await requirePerm(req, "admin:cinema", 9);
     const { cinemaId } = await ctx.params;
     const body = await readJson<{ pass?: boolean; remark?: string }>(req);
 

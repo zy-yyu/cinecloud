@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireRole } from "@/lib/api/auth";
+import { requirePerm } from "@/lib/api/auth";
 import { withApi, ok, badRequest, conflict } from "@/lib/api/result";
 import { readJson } from "@/lib/api/http";
 import { seatPrice } from "@/lib/rules/pricing";
@@ -13,7 +13,7 @@ type SlotInput = { hallId?: number; filmId?: number; startTime?: string; version
  */
 export async function POST(req: NextRequest) {
   return withApi(async () => {
-    await requireRole(req, 2, 9);
+    await requirePerm(req, "merchant:schedule", 2, 9);
     const body = await readJson<{ cinemaId?: number; slots?: SlotInput[] }>(req);
     const cinemaId = Number(body.cinemaId);
     const slots = body.slots ?? [];

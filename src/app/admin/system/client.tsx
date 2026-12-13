@@ -4,10 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { adminNav } from "@/app/admin/nav";
 import { api, when, yuan } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
-import { Badge, Card, Empty, ErrorBox, Loading } from "@/components/ui";
+import { Badge, Button, Card, Empty, ErrorBox, Loading } from "@/components/ui";
 
 type Log = { user_name: string; module: string; action: string; ip: string; create_time: string };
-type Role = { roleCode: string; roleName: string; dataScope: string };
+type Role = { roleId: number; roleCode: string; roleName: string; dataScope: string };
+type Permission = { permId: number; permCode: string; permName: string; module: string };
 type Channel = { channelId: number; name: string; channelType: number; shareRate: number; balance: number; prepaidTickets: number };
 type Coupon = { coupon_id: number; coupon_name: string; nickname: string; use_status: number };
 
@@ -25,6 +26,8 @@ export default function SystemPage() {
   const [tab, setTab] = useState<TabKey>("logs");
   const [logs, setLogs] = useState<Log[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
+  const [permissions, setPermissions] = useState<Permission[]>([]);
+  const [editing, setEditing] = useState<{ role: Role; permIds: number[] } | null>(null);
   const [channels, setChannels] = useState<Channel[]>([]);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [topup, setTopup] = useState<Record<number, { tickets: string; amount: string }>>({});
@@ -53,6 +56,33 @@ export default function SystemPage() {
       setError(err instanceof Error ? err.message : "对账加载失败");
     }
   }, []);
+
+  const editRole = useCallback(async (role: Role) => {
+    try {
+      const [perms, granted] = await Promise.all([
+        api<Permission[]>("/api/admin/system/permissions"),
+        api<{ permIds: number[] }>(`/api/admin/system/roles/${role.roleId}/permissions`),
+      ]);
+      setPermissions(perms);
+      setEditing({ role, permIds: granted.permIds });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "权限加载失败");
+    }
+  }, []);
+
+  const saveRolePermissions = useCallback(async () => {
+    if (!editing) return;
+    try {
+      await api(`/api/admin/system/roles/${editing.role.roleId}/permissions`, {
+        method: "POST",
+        body: JSON.stringify({ permIds: editing.permIds }),
+      });
+      setEditing(null);
+      setRoles(await api<Role[]>("/api/admin/system/roles"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "保存失败");
+    }
+  }, [editing]);
 
   const verifyCoupon = useCallback(async (couponId: number) => {
     try {
@@ -129,6 +159,39 @@ export default function SystemPage() {
                 </tbody>
               </table>
             </div>
+
+            {editing ? (
+              <div className="mt-4 rounded-xl border border-line p-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-medium">配置「{editing.role.roleName}」的权限</p>
+                  <button type="button" className="text-xs text-muted" onClick={() => setEditing(null)}>关闭</button>
+                </div>
+                <div className="mt-2 grid gap-2 md:grid-cols-2">
+                  {permissions.map((perm) => {
+                    const checked = editing.permIds.includes(perm.permId);
+                    return (
+                      <label key={perm.permId} className="flex items-center gap-2 text-xs">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setEditing({
+                              ...editing,
+                              permIds: checked ? editing.permIds.filter((id) => id !== perm.permId) : [...editing.permIds, perm.permId],
+                            })
+                          }
+                        />
+                        <span>{perm.permName}</span>
+                        <span className="text-muted">{perm.permCode}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <div className="mt-3">
+                  <Button onClick={saveRolePermissions}>保存权限</Button>
+                </div>
+              </div>
+            ) : null}
           </Card>
         ) : null}
 
@@ -143,6 +206,7 @@ export default function SystemPage() {
                     <Badge tone="1">{role.roleCode}</Badge>
                   </div>
                   <p className="mt-1 text-xs text-muted">数据范围：{role.dataScope}</p>
+                  <button type="button" className="mt-2 text-xs text-brand" onClick={() => editRole(role)}>配置权限</button>
                 </div>
               ))}
             </div>

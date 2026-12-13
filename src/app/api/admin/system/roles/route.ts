@@ -8,6 +8,6 @@ export async function GET(req: NextRequest) {
   return withApi(async () => {
     await requireRole(req, 9);
     const roles = await prisma.sysRole.findMany({ orderBy: { roleId: "asc" } });
-    return ok(roles.map((role) => ({ roleCode: role.roleCode, roleName: role.roleName, dataScope: role.dataScope })));
+    return ok(roles.map((role) => ({ roleId: role.roleId, roleCode: role.roleCode, roleName: role.roleName, dataScope: role.dataScope })));
   });
 }

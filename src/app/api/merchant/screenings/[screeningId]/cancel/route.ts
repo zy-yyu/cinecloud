@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireRole } from "@/lib/api/auth";
+import { requirePerm } from "@/lib/api/auth";
 import { withApi, ok, badRequest, forbidden, notFound } from "@/lib/api/result";
 import { readJson } from "@/lib/api/http";
 import { serialNo } from "@/lib/rules/after-sale";
@@ -11,7 +11,7 @@ import { serialNo } from "@/lib/rules/after-sale";
  */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ screeningId: string }> }) {
   return withApi(async () => {
-    const payload = await requireRole(req, 2, 9);
+    const payload = await requirePerm(req, "merchant:schedule", 2, 9);
     const { screeningId } = await ctx.params;
     const body = await readJson<{ reason?: string }>(req);
 

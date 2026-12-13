@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireRole } from "@/lib/api/auth";
+import { requirePerm } from "@/lib/api/auth";
 import { withApi, ok, badRequest, notFound } from "@/lib/api/result";
 import { readJson } from "@/lib/api/http";
 import { DEFAULT_RATES, settle } from "@/lib/rules/settlement";
@@ -8,7 +8,7 @@ import { DEFAULT_RATES, settle } from "@/lib/rules/settlement";
 /** POST /api/admin/settlements/generate —— 专资 5% / 税费 6% / 院线 44% / 固定成本 */
 export async function POST(req: NextRequest) {
   return withApi(async () => {
-    await requireRole(req, 9);
+    await requirePerm(req, "admin:settlement", 9);
     const body = await readJson<{ cinemaId?: number; periodStart?: string; periodEnd?: string }>(req);
     const cinemaId = Number(body.cinemaId);
     if (!cinemaId || !body.periodStart || !body.periodEnd) throw badRequest("影城与结算周期不能为空");
