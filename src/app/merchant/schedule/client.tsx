@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, when } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
+import { merchantNav } from "@/app/merchant/nav";
 import { Button, Card, Empty, ErrorBox, Loading, Toast } from "@/components/ui";
 
 type Row = { screeningId: number; startTime: string; endTime: string; title: string; hallName: string; versionName: string; soldCount: number; totalSeat: number; status: number };
@@ -14,11 +15,6 @@ type Draft = {
   slots: number[];
 };
 
-const nav = [
-  { href: "/merchant", label: "销控看板" },
-  { href: "/merchant/schedule", label: "智能排片" },
-  { href: "/merchant/aftersale", label: "退改签监控" },
-];
 
 export default function SchedulePage() {
   const session = useSessionGuard("/merchant/login", [2, 9]);
@@ -80,7 +76,7 @@ export default function SchedulePage() {
   }
 
   return (
-    <PcShell title="影院运营端" items={nav}>
+    <PcShell title="影院运营端" items={merchantNav}>
       <div className="space-y-4">
         <Card className="flex flex-wrap items-center gap-3">
           <input type="date" className="min-h-11 rounded-xl border border-line px-3 text-sm" value={date} onChange={(event) => setDate(event.target.value)} />

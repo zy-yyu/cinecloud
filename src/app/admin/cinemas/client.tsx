@@ -3,17 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
+import { adminNav } from "@/app/admin/nav";
 import { Button, Card, Empty, ErrorBox, Loading, Toast, inputClass } from "@/components/ui";
 
 type Param = { paramKey: string; paramValue: string; remark: string };
 type Pending = { cinemaId: number; name: string; address: string };
 
-const nav = [
-  { href: "/admin", label: "平台概览" },
-  { href: "/admin/analytics", label: "票房分析" },
-  { href: "/admin/settlements", label: "分账结算" },
-  { href: "/admin/cinemas", label: "影城与参数" },
-];
 
 export default function CinemasPage() {
   const session = useSessionGuard("/admin/login", [9]);
@@ -55,10 +50,10 @@ export default function CinemasPage() {
     }
   }
 
-  async function audit(cinemaId: number) {
+  async function audit(cinemaId: number, pass: boolean) {
     try {
-      await api(`/api/admin/cinemas/${cinemaId}/audit`, { method: "POST", body: JSON.stringify({ pass: true }) });
-      setToast("审核通过");
+      await api(`/api/admin/cinemas/${cinemaId}/audit`, { method: "POST", body: JSON.stringify({ pass, remark: pass ? "资料齐全" : "资质材料不完整" }) });
+      setToast(pass ? "已通过审核" : "已驳回");
       void load();
     } catch (err) {
       setToast(err instanceof Error ? err.message : "审核失败");
@@ -66,7 +61,7 @@ export default function CinemasPage() {
   }
 
   return (
-    <PcShell title="平台总后台" items={nav}>
+    <PcShell title="平台总后台" items={adminNav}>
       <div className="space-y-4">
         {loading ? <Loading /> : null}
         {error ? <ErrorBox message={error} onRetry={load} /> : null}
@@ -80,7 +75,10 @@ export default function CinemasPage() {
                 <p className="text-sm">{cinema.name}</p>
                 <p className="text-xs text-muted">{cinema.address}</p>
               </div>
-              <Button onClick={() => audit(cinema.cinemaId)}>通过</Button>
+              <div className="flex gap-2">
+                <Button onClick={() => audit(cinema.cinemaId, true)}>通过</Button>
+                <Button variant="ghost" onClick={() => audit(cinema.cinemaId, false)}>驳回</Button>
+              </div>
             </div>
           ))}
         </Card>

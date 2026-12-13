@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <div className={`rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] ${className}`}>{children}</div>;
@@ -20,7 +20,7 @@ export function Stat({ label, value, hint, tone = "default" }: { label: string; 
   return (
     <div className="stat-rise rounded-2xl border border-line bg-white p-4">
       <p className="text-xs text-muted">{label}</p>
-      <p className={`mt-1 font-mono text-2xl font-semibold ${toneClass}`}>{value}</p>
+      <p className={`mt-1 font-mono text-2xl font-semibold ${toneClass}`}>{typeof value === "number" ? <Ticker value={value} /> : value}</p>
       {hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}
     </div>
   );
@@ -137,3 +137,53 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 
 export const inputClass =
   "min-h-11 w-full rounded-xl border border-line bg-white px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/15";
+
+/** 数字滚动：KPI 用，尊重「减少动态效果」设置 */
+export function Ticker({ value, decimals = 0, prefix = "" }: { value: number; decimals?: number; prefix?: string }) {
+  const [display, setDisplay] = useState(0);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setDisplay(value);
+      return;
+    }
+    const start = performance.now();
+    const duration = 520;
+    let frame = 0;
+    const step = (time: number) => {
+      const progress = Math.min(1, (time - start) / duration);
+      setDisplay(value * (1 - Math.pow(1 - progress, 3)));
+      if (progress < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+
+  return <>{prefix}{display.toFixed(decimals)}</>;
+}
+
+/** 迷你趋势线：纯 SVG，不引图表库 */
+export function Sparkline({ points, className = "" }: { points: number[]; className?: string }) {
+  if (points.length < 2) return <div className={`h-10 ${className}`} />;
+  const max = Math.max(...points, 1);
+  const min = Math.min(...points, 0);
+  const span = max - min || 1;
+  const coords = points.map((value, index) => {
+    const x = (index / (points.length - 1)) * 100;
+    const y = 32 - ((value - min) / span) * 28;
+    return `${x.toFixed(2)},${y.toFixed(2)}`;
+  });
+
+  return (
+    <svg viewBox="0 0 100 34" preserveAspectRatio="none" className={`h-10 w-full ${className}`} aria-hidden="true">
+      <defs>
+        <linearGradient id="spark" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--brand)" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="var(--brand)" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon points={`0,34 ${coords.join(" ")} 100,34`} fill="url(#spark)" />
+      <polyline points={coords.join(" ")} fill="none" stroke="var(--brand)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}

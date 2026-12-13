@@ -44,7 +44,7 @@ export function PcShell({ title, items, children }: { title: string; items: NavI
         </nav>
         <div className="mt-auto rounded-xl bg-surface p-3 text-xs text-muted">
           <p className="font-medium text-foreground">{session?.userName ?? "未登录"}</p>
-          <p className="mt-0.5">{session?.roleName}</p>
+          {session?.roleName && session.roleName !== session.userName ? <p className="mt-0.5">{session.roleName}</p> : null}
           <button type="button" onClick={logout} className="mt-2 text-brand">退出登录</button>
         </div>
       </aside>

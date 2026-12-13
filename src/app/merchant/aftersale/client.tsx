@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, when, yuan } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
+import { merchantNav } from "@/app/merchant/nav";
 import { Card, Empty, ErrorBox, Loading, Stat } from "@/components/ui";
 
 type Aftersale = {
@@ -13,11 +14,6 @@ type Aftersale = {
   refunds: { refundNo: string; orderNo: string; hoursBefore: number; feeRate: number; refundFee: number; refundAmount: number; applyTime: string }[];
 };
 
-const nav = [
-  { href: "/merchant", label: "销控看板" },
-  { href: "/merchant/schedule", label: "智能排片" },
-  { href: "/merchant/aftersale", label: "退改签监控" },
-];
 
 export default function AftersalePage() {
   const session = useSessionGuard("/merchant/login", [2, 9]);
@@ -43,7 +39,7 @@ export default function AftersalePage() {
   }, [session, load]);
 
   return (
-    <PcShell title="影院运营端" items={nav}>
+    <PcShell title="影院运营端" items={merchantNav}>
       <div className="space-y-4">
         {loading ? <Loading /> : null}
         {error ? <ErrorBox message={error} onRetry={load} /> : null}

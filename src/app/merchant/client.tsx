@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, when, yuan } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
-import { Button, Card, Empty, ErrorBox, Loading, Stat, Toast, inputClass } from "@/components/ui";
+import { merchantNav } from "@/app/merchant/nav";
+import { Button, Card, Empty, ErrorBox, Loading, Sparkline, Stat, Toast, inputClass } from "@/components/ui";
+
+type PricingRule = { ruleId: number; ruleName: string; ruleType: string; coefficient: number; timeRange: string; priority: number };
 
 type Dashboard = {
   todayScreenings: number;
@@ -18,11 +21,6 @@ type Dashboard = {
   stockAlerts: { name: string; stock: number; warnThreshold: number }[];
 };
 
-const nav = [
-  { href: "/merchant", label: "销控看板" },
-  { href: "/merchant/schedule", label: "智能排片" },
-  { href: "/merchant/aftersale", label: "退改签监控" },
-];
 
 export default function MerchantDashboard() {
   const session = useSessionGuard("/merchant/login", [2, 9]);
@@ -31,6 +29,8 @@ export default function MerchantDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [qr, setQr] = useState("");
+  const [rules, setRules] = useState<PricingRule[]>([]);
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
 
   const cinemaId = session?.cinemaId ?? 1;
 
@@ -39,6 +39,9 @@ export default function MerchantDashboard() {
     setError(null);
     try {
       setData(await api<Dashboard>("/api/merchant/dashboard", { query: { cinemaId } }));
+      const list = await api<PricingRule[]>("/api/merchant/pricing", { query: { cinemaId } });
+      setRules(list);
+      setDrafts(Object.fromEntries(list.map((rule) => [rule.ruleId, String(rule.coefficient)])));
     } catch (err) {
       setError(err instanceof Error ? err.message : "看板加载失败");
     } finally {
@@ -49,6 +52,16 @@ export default function MerchantDashboard() {
   useEffect(() => {
     if (session) void load();
   }, [session, load]);
+
+  async function saveRule(ruleId: number) {
+    try {
+      await api(`/api/merchant/pricing/${ruleId}`, { method: "POST", body: JSON.stringify({ coefficient: Number(drafts[ruleId]) }) });
+      setToast("系数已更新，立即生效");
+      void load();
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "保存失败");
+    }
+  }
 
   async function verify() {
     try {
@@ -62,7 +75,7 @@ export default function MerchantDashboard() {
   const peak = Math.max(1, ...(data?.hourly.map((row) => row.amount) ?? [1]));
 
   return (
-    <PcShell title="影院运营端" items={nav}>
+    <PcShell title="影院运营端" items={merchantNav}>
       {loading ? <Loading /> : null}
       {error ? <ErrorBox message={error} onRetry={load} /> : null}
 
@@ -98,7 +111,10 @@ export default function MerchantDashboard() {
             </Card>
 
             <Card>
-              <h2 className="mb-3 text-sm font-semibold">分时售票</h2>
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="whitespace-nowrap text-sm font-semibold">分时售票</h2>
+                <Sparkline points={data.hourly.map((row) => row.amount)} className="w-20" />
+              </div>
               <div className="flex h-40 items-end gap-1">
                 {data.hourly.map((row) => (
                   <div key={row.hour} className="flex flex-1 flex-col items-center gap-1" title={`${row.hour}:00 · ${row.orders} 单 · ¥${yuan(row.amount)}`}>
@@ -131,6 +147,24 @@ export default function MerchantDashboard() {
                   <span className="text-muted">{when(order.createTime)}</span>
                 </div>
               ))}
+            </Card>
+
+            <Card>
+              <h2 className="mb-3 text-sm font-semibold">定价系数</h2>
+              <div className="space-y-2">
+                {rules.map((rule) => (
+                  <div key={rule.ruleId} className="flex items-center gap-2 border-b border-line py-1.5 text-xs last:border-0">
+                    <span className="w-24 truncate">{rule.ruleName}</span>
+                    <span className="flex-1 truncate text-muted">{rule.timeRange}</span>
+                    <input
+                      className="w-20 rounded-lg border border-line px-2 py-1 text-right font-mono"
+                      value={drafts[rule.ruleId] ?? ""}
+                      onChange={(event) => setDrafts({ ...drafts, [rule.ruleId]: event.target.value })}
+                    />
+                    <button type="button" className="text-brand" onClick={() => saveRule(rule.ruleId)}>保存</button>
+                  </div>
+                ))}
+              </div>
             </Card>
 
             <Card>

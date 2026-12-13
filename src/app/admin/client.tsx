@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, day, yuan } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
+import { adminNav } from "@/app/admin/nav";
 import { Badge, Button, Card, Empty, ErrorBox, Loading, Stat, Toast } from "@/components/ui";
 
 type Overview = {
@@ -15,12 +16,6 @@ type Overview = {
   settlements: { setlId: number; periodStart: string; periodEnd: string; boxOffice: number; netAmount: number; payStatus: number }[];
 };
 
-const nav = [
-  { href: "/admin", label: "平台概览" },
-  { href: "/admin/analytics", label: "票房分析" },
-  { href: "/admin/settlements", label: "分账结算" },
-  { href: "/admin/cinemas", label: "影城与参数" },
-];
 
 export default function AdminHome() {
   const session = useSessionGuard("/admin/login", [9]);
@@ -56,7 +51,7 @@ export default function AdminHome() {
   }
 
   return (
-    <PcShell title="平台总后台" items={nav}>
+    <PcShell title="平台总后台" items={adminNav}>
       {loading ? <Loading /> : null}
       {error ? <ErrorBox message={error} onRetry={load} /> : null}
 

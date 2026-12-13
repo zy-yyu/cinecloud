@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, yuan } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
-import { Card, Empty, ErrorBox, Loading, Stat } from "@/components/ui";
+import { adminNav } from "@/app/admin/nav";
+import { Card, Empty, ErrorBox, Loading, Sparkline, Stat } from "@/components/ui";
 
 type Analytics = {
   daily: { date: string; orders: number; amount: number }[];
@@ -12,12 +13,6 @@ type Analytics = {
   occupancy: { average: number; list: { screeningId: number; occupancy: number }[] };
 };
 
-const nav = [
-  { href: "/admin", label: "平台概览" },
-  { href: "/admin/analytics", label: "票房分析" },
-  { href: "/admin/settlements", label: "分账结算" },
-  { href: "/admin/cinemas", label: "影城与参数" },
-];
 
 export default function AnalyticsPage() {
   const session = useSessionGuard("/admin/login", [9]);
@@ -46,7 +41,7 @@ export default function AnalyticsPage() {
   const total = data?.daily.reduce((sum, row) => sum + row.amount, 0) ?? 0;
 
   return (
-    <PcShell title="平台总后台" items={nav}>
+    <PcShell title="平台总后台" items={adminNav}>
       <div className="space-y-4">
         <Card className="flex items-center gap-3">
           <span className="text-sm text-muted">统计区间</span>
@@ -74,7 +69,10 @@ export default function AnalyticsPage() {
             </div>
 
             <Card>
-              <h2 className="mb-3 text-sm font-semibold">每日票房趋势</h2>
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="text-sm font-semibold">每日票房趋势</h2>
+                <Sparkline points={data.daily.map((row) => row.amount)} className="w-32" />
+              </div>
               <div className="flex h-44 items-end gap-1.5">
                 {data.daily.map((row) => (
                   <div key={row.date} className="flex flex-1 flex-col items-center justify-end gap-1" title={`${row.date} · ${row.orders} 单 · ¥${yuan(row.amount)}`}>

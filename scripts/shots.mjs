@@ -68,6 +68,7 @@ await shoot("10-admin-home", "/admin", { width: 1440, height: 900, session: toSe
 await shoot("11-admin-analytics", "/admin/analytics", { width: 1440, height: 900, session: toSession(admin) });
 await shoot("12-admin-settlements", "/admin/settlements", { width: 1440, height: 900, session: toSession(admin) });
 await shoot("13-admin-cinemas", "/admin/cinemas", { width: 1440, height: 900, session: toSession(admin) });
+await shoot("16-admin-system", "/admin/system", { width: 1440, height: 900, session: toSession(admin) });
 await shoot("14-staff-home", "/staff", { width: 390, height: 844, session: toSession(staff) });
 await shoot("15-staff-payroll", "/staff/payroll", { width: 390, height: 844, session: toSession(staff) });
 

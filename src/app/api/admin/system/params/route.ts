@@ -16,8 +16,9 @@ export async function GET(req: NextRequest) {
 /** POST /api/admin/system/params —— 改动即时生效并留痕 */
 export async function POST(req: NextRequest) {
   return withApi(async () => {
-    await requireRole(req, 9);
+    const payload = await requireRole(req, 9);
     const body = await readJson<{ paramKey?: string; paramValue?: string }>(req);
+    const operator = await prisma.sysUser.findUnique({ where: { userId: payload.userId } });
     const paramKey = requireString(body.paramKey, "参数名");
     const paramValue = String(body.paramValue ?? "");
 
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
 
     await prisma.sysParam.update({ where: { paramId: exists.paramId }, data: { paramValue } });
     await prisma.sysOperationLog.create({
-      data: { module: "system", action: `修改参数 ${paramKey}`, params: paramValue, ip: "", result: 1 },
+      data: { userId: payload.userId, userName: operator?.realName ?? operator?.username, module: "system", action: `修改参数 ${paramKey}`, params: paramValue, ip: "", result: 1 },
     });
     return ok(null);
   });

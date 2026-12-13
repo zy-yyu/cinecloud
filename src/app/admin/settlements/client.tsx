@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, day, yuan } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
+import { adminNav } from "@/app/admin/nav";
 import { Badge, Button, Card, Empty, ErrorBox, Loading, Toast, inputClass } from "@/components/ui";
 
 type Settlement = {
@@ -22,12 +23,6 @@ type Settlement = {
 type Cinema = { cinemaId: number; name: string };
 type Item = { itemName: string; formula: string; amount: number };
 
-const nav = [
-  { href: "/admin", label: "平台概览" },
-  { href: "/admin/analytics", label: "票房分析" },
-  { href: "/admin/settlements", label: "分账结算" },
-  { href: "/admin/cinemas", label: "影城与参数" },
-];
 
 export default function SettlementsPage() {
   const session = useSessionGuard("/admin/login", [9]);
@@ -91,7 +86,7 @@ export default function SettlementsPage() {
   }
 
   return (
-    <PcShell title="平台总后台" items={nav}>
+    <PcShell title="平台总后台" items={adminNav}>
       <div className="space-y-4">
         <Card className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-xs text-muted">

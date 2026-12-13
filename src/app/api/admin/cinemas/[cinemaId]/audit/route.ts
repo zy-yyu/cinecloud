@@ -7,17 +7,31 @@ import { readJson } from "@/lib/api/http";
 /** POST /api/admin/cinemas/{cinemaId}/audit —— 审核影城 */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ cinemaId: string }> }) {
   return withApi(async () => {
-    await requireRole(req, 9);
+    const payload = await requireRole(req, 9);
     const { cinemaId } = await ctx.params;
     const body = await readJson<{ pass?: boolean; remark?: string }>(req);
 
     const cinema = await prisma.cinema.findUnique({ where: { cinemaId: Number(cinemaId) } });
     if (!cinema) throw notFound("影城不存在");
-    if (!body.pass) throw badRequest("演示环境仅支持审核通过，驳回请填写更完整的审核流程");
+    if (cinema.auditStatus !== 0) throw badRequest("该影城已处理过审核");
 
-    await prisma.cinema.update({ where: { cinemaId: cinema.cinemaId }, data: { auditStatus: 1, status: 1 } });
+    const operator = await prisma.sysUser.findUnique({ where: { userId: payload.userId } });
+    const pass = Boolean(body.pass);
+
+    await prisma.cinema.update({
+      where: { cinemaId: cinema.cinemaId },
+      data: { auditStatus: pass ? 1 : 2, status: pass ? 1 : 0 },
+    });
     await prisma.sysOperationLog.create({
-      data: { module: "admin", action: `审核影城：${cinema.name}`, params: body.remark ?? "", ip: "", result: 1 },
+      data: {
+        userId: payload.userId,
+        userName: operator?.realName ?? operator?.username,
+        module: "admin",
+        action: `${pass ? "审核通过" : "驳回影城"}：${cinema.name}`,
+        params: body.remark ?? "",
+        ip: "",
+        result: 1,
+      },
     });
     return ok(null);
   });
