@@ -1,0 +1,138 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { api, clearSession, getSession, when } from "@/lib/client";
+import { H5Shell, H5Header } from "@/components/h5";
+import { Button, Card, ErrorBox, Loading, Toast, inputClass } from "@/components/ui";
+
+type Profile = {
+  member: { nickname: string; phone: string; points: number; balance: number; totalSpend: number };
+  level: { levelName: string; discountRate: number; pointsRatio: number; benefits: string } | null;
+  coupons: { couponId: number; couponName: string; faceValue: number; minAmount: number; effectiveTo: string }[];
+  pointLogs: { points: number; changeType: number; remark: string; createTime: string }[];
+  orderCount: number;
+  ticketCount: number;
+};
+
+export default function MemberPage() {
+  const router = useRouter();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [points, setPoints] = useState(500);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setProfile(await api<Profile>("/api/member/profile"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "会员信息加载失败");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!getSession()) {
+      router.push("/audience/login");
+      return;
+    }
+    void load();
+  }, [load, router]);
+
+  async function exchange() {
+    try {
+      const result = await api<{ faceValue: number }>("/api/member/points/exchange", { method: "POST", body: JSON.stringify({ points }) });
+      setToast(`兑换成功：${result.faceValue.toFixed(2)} 元券已到账`);
+      void load();
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "兑换失败");
+    }
+  }
+
+  function logout() {
+    void api("/api/auth/logout", { method: "POST" }).catch(() => null);
+    clearSession();
+    router.push("/audience/login");
+  }
+
+  return (
+    <H5Shell>
+      <H5Header title="会员中心" />
+
+      <div className="space-y-3 p-4">
+        {loading ? <Loading /> : null}
+        {error ? <ErrorBox message={error} onRetry={load} /> : null}
+
+        {profile ? (
+          <>
+            <div className="rounded-2xl bg-gradient-to-br from-[#0b1220] to-[#24304d] p-5 text-white">
+              <p className="text-sm text-white/60">{profile.level?.levelName ?? "普通会员"} · {profile.level?.benefits ?? ""}</p>
+              <p className="mt-2 text-2xl font-semibold">{profile.member.nickname}</p>
+              <div className="mt-4 flex gap-6 text-sm">
+                <div>
+                  <p className="font-mono text-lg">{profile.member.points}</p>
+                  <p className="text-xs text-white/50">积分</p>
+                </div>
+                <div>
+                  <p className="font-mono text-lg">{profile.coupons.length}</p>
+                  <p className="text-xs text-white/50">可用券</p>
+                </div>
+                <div>
+                  <p className="font-mono text-lg">{profile.ticketCount}</p>
+                  <p className="text-xs text-white/50">观影次数</p>
+                </div>
+              </div>
+            </div>
+
+            <Card className="space-y-2">
+              <p className="text-sm font-semibold">积分兑换影票券</p>
+              <p className="text-xs text-muted">100 积分 = 1 元，单次最多 20 元</p>
+              <div className="flex gap-2">
+                <input className={inputClass} type="number" value={points} step={100} onChange={(event) => setPoints(Number(event.target.value))} />
+                <Button onClick={exchange}>兑换</Button>
+              </div>
+            </Card>
+
+            <Card>
+              <p className="text-sm font-semibold">我的优惠券</p>
+              <div className="mt-2 space-y-2">
+                {profile.coupons.length === 0 ? <p className="text-xs text-muted">暂无可用券</p> : null}
+                {profile.coupons.map((coupon) => (
+                  <div key={coupon.couponId} className="flex items-center justify-between rounded-xl border border-dashed border-line px-3 py-2 text-xs">
+                    <span>{coupon.couponName}</span>
+                    <span className="text-muted">有效期至 {when(coupon.effectiveTo)}</span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            <Card>
+              <p className="text-sm font-semibold">积分流水</p>
+              <div className="mt-2 space-y-2">
+                {profile.pointLogs.length === 0 ? <p className="text-xs text-muted">暂无流水</p> : null}
+                {profile.pointLogs.map((log, index) => (
+                  <div key={index} className="flex items-center justify-between text-xs">
+                    <span className="text-muted">{log.remark} · {when(log.createTime)}</span>
+                    <span className={log.points > 0 ? "text-emerald-600" : "text-rose-600"}>{log.points > 0 ? "+" : ""}{log.points}</span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Link href="/audience/orders"><Button variant="ghost" className="w-full">我的订单</Button></Link>
+              <Button variant="ghost" onClick={logout}>退出登录</Button>
+            </div>
+          </>
+        ) : null}
+      </div>
+
+      <Toast message={toast} />
+    </H5Shell>
+  );
+}

@@ -1,0 +1,76 @@
+import { NextRequest } from "next/server";
+import { prisma } from "@/lib/db";
+import { requireRole } from "@/lib/api/auth";
+import { withApi, ok, badRequest } from "@/lib/api/result";
+import { queryInt } from "@/lib/api/http";
+
+/** GET /api/merchant/dashboard?cinemaId= —— 销控看板主接口 */
+export async function GET(req: NextRequest) {
+  return withApi(async () => {
+    requireRole(req, 2, 9);
+    const cinemaId = queryInt(req, "cinemaId");
+    if (!cinemaId) throw badRequest("cinemaId 不能为空");
+
+    const dayStart = new Date();
+    dayStart.setHours(0, 0, 0, 0);
+    const dayEnd = new Date(dayStart);
+    dayEnd.setDate(dayEnd.getDate() + 1);
+
+    const screenings = await prisma.screening.findMany({
+      where: { cinemaId, startTime: { gte: dayStart, lt: dayEnd } },
+      orderBy: { startTime: "asc" },
+      include: { film: true, hall: true },
+    });
+
+    const totalSeats = screenings.reduce((sum, item) => sum + (item.totalSeat ?? 0), 0);
+    const soldSeats = screenings.reduce((sum, item) => sum + (item.soldCount ?? 0), 0);
+
+    const orders = await prisma.ticketOrder.findMany({
+      where: { cinemaId, payStatus: 1, createTime: { gte: dayStart, lt: dayEnd } },
+      orderBy: { createTime: "desc" },
+    });
+    const boxOffice = orders.reduce((sum, order) => sum + Number(order.payableAmount), 0);
+
+    const hourly = Array.from({ length: 24 }, (_, hour) => ({ hour, orders: 0, amount: 0 }));
+    for (const order of orders) {
+      const hour = order.createTime!.getHours();
+      hourly[hour].orders += 1;
+      hourly[hour].amount = Math.round((hourly[hour].amount + Number(order.payableAmount)) * 100) / 100;
+    }
+
+    const stockAlerts = await prisma.concessionProduct.findMany({ where: { cinemaId, status: 1 } });
+    const lowStock = stockAlerts
+      .filter((product) => (product.stock ?? 0) <= (product.warnThreshold ?? 0))
+      .map((product) => ({ name: product.name, stock: product.stock, warnThreshold: product.warnThreshold }));
+
+    const abnormalRefunds = await prisma.refund.count({
+      where: { applyTime: { gte: new Date(Date.now() - 3600_000) } },
+    });
+
+    return ok({
+      todayScreenings: screenings.length,
+      soldSeats,
+      totalSeats,
+      occupancy: totalSeats === 0 ? 0 : Math.round((soldSeats / totalSeats) * 1000) / 10,
+      boxOffice: Math.round(boxOffice * 100) / 100,
+      abnormalOrders: abnormalRefunds,
+      screenings: screenings.map((item) => ({
+        screeningId: item.screeningId,
+        title: item.film.title,
+        hallName: item.hall.hallName,
+        startTime: item.startTime,
+        soldCount: item.soldCount,
+        totalSeat: item.totalSeat,
+        status: item.status,
+      })),
+      hourly,
+      recentOrders: orders.slice(0, 10).map((order) => ({
+        orderNo: order.orderNo,
+        amount: Number(order.payableAmount),
+        payChannel: order.payChannel,
+        createTime: order.createTime,
+      })),
+      stockAlerts: lowStock,
+    });
+  });
+}

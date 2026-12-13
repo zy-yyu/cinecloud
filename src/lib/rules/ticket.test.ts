@@ -1,0 +1,23 @@
+import { describe, expect, it } from "vitest";
+import { md5Check, qrContent, ticketNoOf, validWindow } from "./ticket";
+
+describe("电子票", () => {
+  it("票号 = T + 订单号 + 两位序号", () => {
+    expect(ticketNoOf("TK20261214000000001", 0)).toBe("TTK2026121400000000101");
+    expect(ticketNoOf("TK20261214000000001", 11)).toBe("TTK2026121400000000112");
+  });
+
+  it("校验串为 32 位 MD5，二维码内容为 票号|校验串", () => {
+    const check = md5Check(1, "TK20261214000000001", 10, 1765000000000);
+    expect(check).toMatch(/^[0-9a-f]{32}$/);
+    expect(qrContent("TTK01", check)).toBe(`TTK01|${check}`);
+  });
+
+  it("有效期为开映前 15 分钟到散场后 10 分钟", () => {
+    const start = new Date("2026-12-14T19:00:00");
+    const end = new Date("2026-12-14T21:00:00");
+    const { validFrom, validTo } = validWindow(start, end);
+    expect(validFrom.getTime()).toBe(start.getTime() - 15 * 60_000);
+    expect(validTo.getTime()).toBe(end.getTime() + 10 * 60_000);
+  });
+});

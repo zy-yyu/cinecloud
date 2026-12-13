@@ -1,0 +1,85 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { api, when, yuan } from "@/lib/client";
+import { H5Shell, H5Header } from "@/components/h5";
+import { Badge, Empty, ErrorBox, Loading } from "@/components/ui";
+
+type OrderRow = {
+  order: { orderNo: string; orderStatus: number; payableAmount: number; createTime: string };
+  filmTitle: string;
+  poster: string;
+  startTime: string;
+  versionName: string;
+};
+
+const filters = [
+  { value: "", label: "全部" },
+  { value: "0", label: "待支付" },
+  { value: "2", label: "已出票" },
+  { value: "4", label: "已退款" },
+];
+
+export default function OrdersPage() {
+  const [rows, setRows] = useState<OrderRow[]>([]);
+  const [status, setStatus] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async (value: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      setRows(await api<OrderRow[]>("/api/orders", { query: { status: value || undefined } }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "订单加载失败");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load(status);
+  }, [status, load]);
+
+  return (
+    <H5Shell>
+      <H5Header title="我的订单" />
+
+      <div className="flex gap-2 px-4 py-3">
+        {filters.map((filter) => (
+          <button
+            key={filter.value}
+            type="button"
+            onClick={() => setStatus(filter.value)}
+            className={`min-h-9 rounded-full px-3 text-xs ${status === filter.value ? "bg-brand text-white" : "bg-white text-muted"}`}
+          >
+            {filter.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-3 px-4 pb-6">
+        {loading ? <Loading /> : null}
+        {error ? <ErrorBox message={error} onRetry={() => load(status)} /> : null}
+        {!loading && !error && rows.length === 0 ? <Empty title="还没有订单" hint="去影讯页挑一部电影吧" /> : null}
+
+        {rows.map((row) => (
+          <Link key={row.order.orderNo} href={`/audience/tickets/${row.order.orderNo}`} className="flex gap-3 rounded-2xl bg-white p-3 shadow-sm">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={row.poster} alt={row.filmTitle} className="h-24 w-16 rounded-xl object-cover" />
+            <div className="flex-1">
+              <div className="flex items-start justify-between">
+                <p className="text-sm font-semibold">{row.filmTitle}</p>
+                <Badge tone={row.order.orderStatus}>{row.order.orderStatus === 2 ? "已出票" : row.order.orderStatus === 4 ? "已退款" : "待支付"}</Badge>
+              </div>
+              <p className="mt-1 text-xs text-muted">{when(row.startTime)} · {row.versionName}</p>
+              <p className="mt-2 font-mono text-sm text-brand">¥{yuan(row.order.payableAmount)}</p>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </H5Shell>
+  );
+}

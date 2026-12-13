@@ -1,0 +1,160 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { api, getSession, yuan } from "@/lib/client";
+import { H5Shell, H5Header } from "@/components/h5";
+import { Button, Card, ErrorBox, Loading, Toast } from "@/components/ui";
+
+type Quote = {
+  originalAmount: number;
+  seatAmount: number;
+  memberDiscount: number;
+  couponAmount: number;
+  pointsDeduct: number;
+  payableAmount: number;
+  lines: { seatNo: string; seatType: number; price: number }[];
+};
+
+type Coupon = { couponId: number; couponName: string; faceValue: number; minAmount: number; effectiveTo: string };
+
+export default function CheckoutPage() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const screeningId = Number(params.get("screeningId"));
+  const seatIds = (params.get("ids") ?? "").split(",").filter(Boolean).map(Number);
+
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [couponId, setCouponId] = useState<number | undefined>(undefined);
+  const [usePoints, setUsePoints] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [paying, setPaying] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const loadQuote = useCallback(async (nextCouponId?: number, nextUsePoints?: boolean) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await api<Quote>("/api/orders/quote", {
+        method: "POST",
+        body: JSON.stringify({ screeningId, seatIds, couponId: nextCouponId, usePoints: nextUsePoints }),
+      });
+      setQuote(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "试算失败");
+    } finally {
+      setLoading(false);
+    }
+  }, [screeningId, seatIds]);
+
+  useEffect(() => {
+    if (!getSession()) {
+      router.push("/audience/login");
+      return;
+    }
+    void loadQuote();
+    api<Coupon[]>("/api/member/coupons").then(setCoupons).catch(() => setCoupons([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function submit() {
+    setPaying(true);
+    setError(null);
+    try {
+      const created = await api<{ orderNo: string; payableAmount: number }>("/api/orders", {
+        method: "POST",
+        body: JSON.stringify({ screeningId, seatIds, couponId, usePoints }),
+      });
+      await api(`/api/orders/${created.orderNo}/pay`, { method: "POST", body: JSON.stringify({ payChannel: "WECHAT" }) });
+      router.push(`/audience/tickets/${created.orderNo}`);
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "支付失败");
+    } finally {
+      setPaying(false);
+    }
+  }
+
+  return (
+    <H5Shell nav={false}>
+      <H5Header title="确认订单" back="/audience" />
+
+      <div className="space-y-3 p-4">
+        {loading ? <Loading text="正在试算价格…" /> : null}
+        {error ? <ErrorBox message={error} onRetry={() => loadQuote(couponId, usePoints)} /> : null}
+
+        {quote ? (
+          <>
+            <Card>
+              <p className="text-sm font-semibold">座位</p>
+              <p className="mt-2 text-xs text-muted">{quote.lines.map((line) => line.seatNo).join("、")}</p>
+              <p className="mt-1 text-xs text-muted">共 {quote.lines.length} 张</p>
+            </Card>
+
+            <Card className="space-y-2">
+              <p className="text-sm font-semibold">价格明细</p>
+              <Row label="座位原价" value={quote.originalAmount} />
+              <Row label="会员折扣" value={-quote.memberDiscount} />
+              <Row label="优惠券" value={-quote.couponAmount} />
+              <Row label="积分抵扣" value={-quote.pointsDeduct} />
+              <div className="flex items-center justify-between border-t border-line pt-2">
+                <span className="text-sm">应付</span>
+                <span className="font-mono text-lg font-semibold text-brand">¥{yuan(quote.payableAmount)}</span>
+              </div>
+            </Card>
+
+            <Card className="space-y-3">
+              <p className="text-sm font-semibold">优惠</p>
+              <select
+                className="min-h-11 w-full rounded-xl border border-line px-3 text-sm"
+                value={couponId ?? ""}
+                onChange={(event) => {
+                  const next = event.target.value ? Number(event.target.value) : undefined;
+                  setCouponId(next);
+                  void loadQuote(next, usePoints);
+                }}
+              >
+                <option value="">不使用优惠券</option>
+                {coupons.map((coupon) => (
+                  <option key={coupon.couponId} value={coupon.couponId}>
+                    {coupon.couponName}（满 {coupon.minAmount} 减 {coupon.faceValue}）
+                  </option>
+                ))}
+              </select>
+
+              <label className="flex items-center justify-between text-sm">
+                <span>使用积分抵扣（100 积分 = 1 元）</span>
+                <input
+                  type="checkbox"
+                  className="size-5"
+                  checked={usePoints}
+                  onChange={(event) => {
+                    setUsePoints(event.target.checked);
+                    void loadQuote(couponId, event.target.checked);
+                  }}
+                />
+              </label>
+            </Card>
+
+            <Button className="w-full" onClick={submit} disabled={paying}>
+              {paying ? "支付中…" : `支付 ¥${yuan(quote.payableAmount)}`}
+            </Button>
+            <p className="text-center text-xs text-muted">模拟支付：点击后直接出票，不接第三方支付</p>
+          </>
+        ) : null}
+      </div>
+
+      <Toast message={toast} tone="error" />
+    </H5Shell>
+  );
+}
+
+function Row({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="flex items-center justify-between text-xs text-muted">
+      <span>{label}</span>
+      <span className="font-mono">{value === 0 ? "¥0.00" : `${value > 0 ? "" : "-"}¥${yuan(Math.abs(value))}`}</span>
+    </div>
+  );
+}

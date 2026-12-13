@@ -1,696 +1,413 @@
 import "dotenv/config";
-import { hashSync } from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
-import {
-  DataScope,
-  PermissionType,
-  PrismaClient,
-  TenantStatus,
-  UserStatus,
-} from "../src/generated/prisma/client";
-import { chunkText } from "../src/lib/ai/chunker";
+import { PrismaClient } from "../src/generated/prisma/client";
 
-/**
- * 种子数据可通过环境变量定制：
- *   SEED_TENANT_CODE / SEED_TENANT_NAME   首个租户
- *   SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD  首个管理员
- *   SEED_MINIMAL=1   只建一个租户与一个管理员，不灌演示表单、流程、知识库
- */
-const PRIMARY = {
-  code: process.env.SEED_TENANT_CODE?.trim() || "demo",
-  name: process.env.SEED_TENANT_NAME?.trim() || "智影云国际影城",
-  adminEmail: process.env.SEED_ADMIN_EMAIL?.trim() || "admin@demo.edu",
-  adminPassword: process.env.SEED_ADMIN_PASSWORD?.trim() || "Admin@123",
-};
-const MINIMAL = process.env.SEED_MINIMAL === "1";
-
-const adapter = new PrismaPg({
-  connectionString: process.env.DATABASE_URL as string,
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
-const prisma = new PrismaClient({ adapter });
 
-type PermissionSpec = {
-  code: string;
-  name: string;
-  path: string;
-  sort: number;
-  parent?: string;
+const pad = (n: number) => String(n).padStart(2, "0");
+const dayOffset = (days: number, hour = 0, minute = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  d.setHours(hour, minute, 0, 0);
+  return d;
 };
 
-const PERMISSIONS: PermissionSpec[] = [
-  { code: "console", name: "工作台", path: "/console", sort: 1 },
-  { code: "hall", name: "办事大厅", path: "/console/hall", sort: 2 },
-  { code: "assistant", name: "智能助手", path: "/console/assistant", sort: 3 },
-  { code: "workflow", name: "流程管理", path: "/console/workflow", sort: 3 },
-  { code: "form", name: "表单管理", path: "/console/form", sort: 4 },
-  { code: "system", name: "系统管理", path: "/console/system", sort: 9 },
-  { code: "system.user", name: "用户管理", path: "/console/system/users", sort: 1, parent: "system" },
-  { code: "system.role", name: "角色管理", path: "/console/system/roles", sort: 2, parent: "system" },
-  { code: "system.audit", name: "审计日志", path: "/console/system/audit", sort: 3, parent: "system" },
-];
+async function main() {
+  console.log("清空旧数据…");
+  const tables = [
+    "sysOperationLog", "sysParam", "sysUserRole", "sysRolePermission", "sysPermission", "sysRole", "sysUser",
+    "payroll", "attendance", "shift", "employee", "workOrder",
+    "settlementItem", "settlement", "channel", "review",
+    "concessionItem", "concessionOrder", "concessionProduct",
+    "coupon", "couponTemplate", "allianceMerchant", "pointLog", "member", "memberLevel",
+    "refund", "changeOrder", "gateLog", "gateDevice", "ticket", "seatLock", "payment", "orderItem", "ticketOrder",
+    "screeningSeat", "screening", "schedulePlan", "pricingRule", "filmVersion", "film",
+    "hallSeat", "cinemaHall", "cinema",
+  ] as const;
+  for (const model of tables) {
+    // @ts-expect-error 动态遍历模型
+    await prisma[model].deleteMany();
+  }
 
-const ALL = PERMISSIONS.map((p) => p.code);
+  // ---------- 影城与影厅 ----------
+  const cinema1 = await prisma.cinema.create({ data: { name: "智影国际影城 · 中心店", address: "杭州市西湖区文三路 199 号 5 层", geoPoint: "120.13,30.28", businessLicense: "BL-3301-0001", depositAmount: 200000, contactPhone: "0571-88880001", auditStatus: 1, status: 1, createTime: dayOffset(-90) } });
+  const cinema2 = await prisma.cinema.create({ data: { name: "智影国际影城 · 滨江店", address: "杭州市滨江区江南大道 588 号", geoPoint: "120.21,30.20", businessLicense: "BL-3301-0002", depositAmount: 150000, contactPhone: "0571-88880002", auditStatus: 1, status: 1, createTime: dayOffset(-60) } });
+  const pendingCinema = await prisma.cinema.create({ data: { name: "智影国际影城 · 城西店（待审）", address: "杭州市余杭区文一西路 1000 号", businessLicense: "BL-3301-0003", depositAmount: 100000, contactPhone: "0571-88880003", auditStatus: 0, status: 1, createTime: dayOffset(-3) } });
 
-type RoleSpec = {
-  code: string;
-  name: string;
-  description: string;
-  scope: (typeof DataScope)[keyof typeof DataScope];
-  permissions: string[];
-};
+  const hallSpecs = [
+    { cinemaId: cinema1.cinemaId, hallName: "1 号厅（IMAX）", hallType: 2, rows: 8, cols: 12, desc: "IMAX 激光厅 · 支持 3D" },
+    { cinemaId: cinema1.cinemaId, hallName: "2 号厅", hallType: 1, rows: 7, cols: 10, desc: "标准厅" },
+    { cinemaId: cinema1.cinemaId, hallName: "3 号厅（VIP）", hallType: 3, rows: 6, cols: 8, desc: "真皮座椅 · 含茶歇" },
+    { cinemaId: cinema2.cinemaId, hallName: "A 厅", hallType: 1, rows: 7, cols: 11, desc: "标准厅" },
+    { cinemaId: cinema2.cinemaId, hallName: "B 厅", hallType: 1, rows: 6, cols: 9, desc: "标准厅" },
+  ];
 
-type UserSpec = {
-  email: string;
-  name: string;
-  password: string;
-  role: string;
-  department?: string;
-};
+  const halls = [] as { hallId: number; rowCount: number; colCount: number; cinemaId: number }[];
+  for (const spec of hallSpecs) {
+    const hall = await prisma.cinemaHall.create({ data: { cinemaId: spec.cinemaId, hallName: spec.hallName, hallType: spec.hallType, rowCount: spec.rows, colCount: spec.cols, facilityDesc: spec.desc, status: 1 } });
+    halls.push({ hallId: hall.hallId, rowCount: spec.rows, colCount: spec.cols, cinemaId: spec.cinemaId });
 
-type TenantSpec = {
-  code: string;
-  name: string;
-  departments: { code: string; name: string; parent?: string }[];
-  roles: RoleSpec[];
-  users: UserSpec[];
-};
+    const seats = [];
+    for (let r = 1; r <= spec.rows; r += 1) {
+      for (let c = 1; c <= spec.cols; c += 1) {
+        // 中间两排为黄金座，最后一排为 VIP 座
+        const seatType = r === spec.rows ? 3 : r >= Math.ceil(spec.rows / 2) && r < Math.ceil(spec.rows / 2) + 2 ? 2 : 1;
+        seats.push({ hallId: hall.hallId, seatNo: `${r}排${c}座`, rowNo: r, colNo: c, seatType, status: 1 });
+      }
+    }
+    await prisma.hallSeat.createMany({ data: seats });
+  }
 
-const TENANTS: TenantSpec[] = [
+  // ---------- 影片与版本 ----------
+  const filmSpecs = [
+    { title: "流浪地球 3", category: "科幻/冒险", duration: 148, score: 9.2, director: "郭帆", actors: "吴京 / 刘德华 / 李雪健", synopsis: "太阳危机迫近，人类以行星发动机推动地球寻找新家园。", poster: "/posters/film-1.svg" },
+    { title: "长安三万里", category: "动画/历史", duration: 168, score: 9.0, director: "谢君伟", actors: "杨天翔 / 凌振赫", synopsis: "以高适视角回望大唐，与李白共赴一场诗与远方的旅途。", poster: "/posters/film-2.svg" },
+    { title: "热辣滚烫", category: "剧情/喜剧", duration: 129, score: 8.6, director: "贾玲", actors: "贾玲 / 雷佳音", synopsis: "一个普通人用一年时间重新赢回自己。", poster: "/posters/film-3.svg" },
+    { title: "深海", category: "动画/奇幻", duration: 112, score: 8.4, director: "田晓鹏", actors: "苏鑫 / 王亭文", synopsis: "在绚烂梦境里，女孩寻找母亲留下的答案。", poster: "/posters/film-4.svg" },
+    { title: "无名之辈 2", category: "喜剧/犯罪", duration: 118, score: 8.1, director: "饶晓志", actors: "陈建斌 / 任素汐", synopsis: "小城故事继续上演，一群小人物决定不再沉默。", poster: "/posters/film-5.svg" },
+    { title: "星际穿越（重映）", category: "科幻/经典", duration: 169, score: 9.5, director: "诺兰", actors: "马修 / 海瑟薇", synopsis: "穿越虫洞寻找人类的下一个家。", poster: "/posters/film-6.svg" },
+  ];
+
+  const films = [];
+  for (const spec of filmSpecs) {
+    const film = await prisma.film.create({ data: { ...spec, releaseDate: dayOffset(-30), status: 1 } });
+    await prisma.filmVersion.createMany({ data: [
+      { filmId: film.filmId, versionName: "2D", language: "国语", status: 1 },
+      { filmId: film.filmId, versionName: "3D", language: "国语", status: 1 },
+      { filmId: film.filmId, versionName: "IMAX 3D", language: "原声", status: 1 },
+    ] });
+    films.push(film);
+  }
+
+  // ---------- 会员等级与会员 ----------
+  const levels = [] as { levelId: number; discountRate: number; pointsRatio: number }[];
+  const levelSpecs = [
+    { levelName: "普通卡", discountRate: 0.95, pointsRatio: 1.0, benefits: "购票 95 折，积分 1 倍" },
+    { levelName: "储值卡", discountRate: 0.9, pointsRatio: 1.2, benefits: "购票 9 折，积分 1.2 倍" },
+    { levelName: "金卡", discountRate: 0.5, pointsRatio: 1.5, benefits: "购票 5 折，积分 1.5 倍" },
+    { levelName: "铂金卡", discountRate: 0, pointsRatio: 2.0, benefits: "购票免费（每月限 4 张），积分 2 倍" },
+  ];
+  for (const spec of levelSpecs) {
+    const level = await prisma.memberLevel.create({ data: spec });
+    levels.push({ levelId: level.levelId, discountRate: Number(level.discountRate ?? 1), pointsRatio: Number(level.pointsRatio ?? 1) });
+  }
+
+  const member1 = await prisma.member.create({ data: { phone: "13800000001", nickname: "影迷小张", levelId: levels[1].levelId, points: 3200, balance: 500, totalSpend: 1880, status: 1 } });
+  const member2 = await prisma.member.create({ data: { phone: "13800000002", nickname: "资深观众老李", levelId: levels[2].levelId, points: 1200, balance: 0, totalSpend: 6400, status: 1 } });
+
+  // ---------- 定价规则与参数 ----------
+  const pricingRules = [
+    { ruleName: "基础票价", ruleType: "BASE", coefficient: 1.0, timeRange: "全天", priority: 100 },
+    { ruleName: "晚间黄金档", ruleType: "TIME", coefficient: 1.15, timeRange: "19:00-21:00", priority: 10 },
+    { ruleName: "黄金座", ruleType: "SEAT", coefficient: 1.1, timeRange: "—", priority: 20 },
+    { ruleName: "VIP 座", ruleType: "SEAT", coefficient: 1.2, timeRange: "—", priority: 20 },
+    { ruleName: "会员日", ruleType: "MEMBER", coefficient: 0.9, timeRange: "每周三", priority: 30 },
+  ];
+  for (const rule of pricingRules) {
+    await prisma.pricingRule.create({ data: { cinemaId: cinema1.cinemaId, ...rule, status: 1 } });
+  }
+
+  const params = [
+    ["refund.free.hours", "12", "退票免手续费时长（小时）"],
+    ["refund.fee.rate", "0.60", "0.5~2 小时退票费率"],
+    ["change.fee.rate", "0.10", "改签费率"],
+    ["change.fee.min", "2", "改签费下限（元）"],
+    ["seatlock.ttl.seconds", "180", "锁座时长（秒）"],
+    ["max.contiguous.seats", "6", "单次最多连座"],
+    ["special.fund.rate", "0.05", "专资计提比例"],
+    ["tax.rate", "0.06", "税费计提比例"],
+    ["cinema.share.rate", "0.44", "院线分账比例"],
+    ["fixed.cost.default", "150000", "固定运营成本（元）"],
+    ["abnormal.refund.times", "3", "1 小时内退改签次数阈值"],
+  ];
+  for (const [paramKey, paramValue, remark] of params) {
+    await prisma.sysParam.create({ data: { paramKey, paramValue, remark } });
+  }
+
+  // ---------- 场次与场次座位 ----------
+  const screeningIds: { screeningId: number; startTime: Date; endTime: Date; basePrice: number; cinemaId: number; hallId: number; filmId: number }[] = [];
+
+  for (let day = 0; day <= 3; day += 1) {
+    for (const [hallIndex, hall] of halls.entries()) {
+      const film = films[(day + hallIndex) % films.length];
+      const startHour = [10, 13, 16, 19, 21][hallIndex % 5];
+      const start = dayOffset(day, startHour, 0);
+      const end = new Date(start.getTime() + ((film.duration ?? 120) + 15) * 60_000);
+      const basePrice = hallIndex === 2 ? 68 : hallIndex === 0 ? 58 : 45;
+      const totalSeat = hall.rowCount * hall.colCount;
+
+      const screening = await prisma.screening.create({
+        data: {
+          hallId: hall.hallId,
+          cinemaId: hall.cinemaId,
+          filmId: film.filmId,
+          versionName: hallIndex === 0 ? "IMAX 3D" : "2D",
+          language: "国语",
+          startTime: start,
+          endTime: end,
+          basePrice,
+          totalSeat,
+          soldCount: 0,
+          status: 1,
+        },
+      });
+      screeningIds.push({ screeningId: screening.screeningId, startTime: start, endTime: end, basePrice, cinemaId: hall.cinemaId, hallId: hall.hallId, filmId: film.filmId });
+
+      const seats = await prisma.hallSeat.findMany({ where: { hallId: hall.hallId } });
+      const seatRows = seats.map((seat) => {
+        const coeff = seat.seatType === 3 ? 1.2 : seat.seatType === 2 ? 1.1 : 1;
+        const late = start.getHours() >= 19 && start.getHours() < 21 ? 1.15 : 1;
+        return {
+          screeningId: screening.screeningId,
+          seatId: seat.seatId,
+          seatNo: seat.seatNo,
+          seatType: seat.seatType ?? 1,
+          price: Math.round(basePrice * coeff * late * 100) / 100,
+          saleStatus: 0,
+          version: 0,
+        };
+      });
+      await prisma.screeningSeat.createMany({ data: seatRows });
+    }
+  }
+
+  // 再加一场「正在放映」的场次：演示核验时票在有效窗口内
   {
-    code: PRIMARY.code,
-    name: PRIMARY.name,
-    departments: [
-      { code: "xxgc", name: "信息工程学院" },
-      { code: "cs", name: "计算机科学系", parent: "xxgc" },
-      { code: "jwc", name: "教务处" },
-    ],
-    roles: [
-      {
-        code: "platform_admin",
-        name: "平台管理员",
-        description: "管理租户、系统配置与审计",
-        scope: DataScope.ALL,
-        permissions: ALL,
-      },
-      {
-        code: "tenant_admin",
-        name: "租户管理员",
-        description: "维护本单位的组织、角色与流程",
-        scope: DataScope.ALL,
-        permissions: ALL,
-      },
-      {
-        code: "approver",
-        name: "审批人",
-        description: "处理待办审批，可查看本部门及下级数据",
-        scope: DataScope.DEPARTMENT_AND_CHILDREN,
-        permissions: ["console", "hall", "assistant", "workflow"],
-      },
-      {
-        code: "staff",
-        name: "教职工",
-        description: "发起事项并查看本人办理记录",
-        scope: DataScope.SELF,
-        permissions: ["console", "hall", "assistant"],
-      },
-      {
-        code: "student",
-        name: "学生",
-        description: "发起办事申请并查看进度",
-        scope: DataScope.SELF,
-        permissions: ["console", "hall", "assistant"],
-      },
-    ],
-    users: MINIMAL
-      ? [{ email: PRIMARY.adminEmail, name: "管理员", password: PRIMARY.adminPassword, role: "platform_admin" }]
-      : [
-          { email: PRIMARY.adminEmail, name: "平台管理员", password: PRIMARY.adminPassword, role: "platform_admin" },
-          { email: "dean@demo.edu", name: "信息工程学院管理员", password: "Dean@123", role: "tenant_admin", department: "xxgc" },
-          { email: "teacher@demo.edu", name: "张老师", password: "Teacher@123", role: "approver", department: "cs" },
-          { email: "student@demo.edu", name: "李同学", password: "Student@123", role: "student", department: "cs" },
-        ],
-  },
-  {
-    code: "qinglan",
-    name: "青岚职业学院",
-    departments: [
-      { code: "root", name: "校务办公室" },
-      { code: "xs", name: "学生工作处", parent: "root" },
-    ],
-    roles: [
-      {
-        code: "tenant_admin",
-        name: "租户管理员",
-        description: "维护本单位的组织、角色与流程",
-        scope: DataScope.ALL,
-        permissions: ALL,
-      },
-      {
-        code: "student",
-        name: "学生",
-        description: "发起办事申请并查看进度",
-        scope: DataScope.SELF,
-        permissions: ["console", "hall", "assistant"],
-      },
-    ],
-    users: [
-      { email: "admin@qinglan.edu", name: "青岚管理员", password: "Qinglan@123", role: "tenant_admin", department: "root" },
-    ],
-  },
-];
-
-async function seedPermissions() {
-  const idByCode = new Map<string, string>();
-
-  for (const spec of PERMISSIONS.filter((p) => !p.parent)) {
-    const row = await prisma.permission.upsert({
-      where: { code: spec.code },
-      update: { name: spec.name, path: spec.path, sort: spec.sort, type: PermissionType.MENU },
-      create: {
-        code: spec.code,
-        name: spec.name,
-        path: spec.path,
-        sort: spec.sort,
-        type: PermissionType.MENU,
+    const hall = halls[0];
+    const film = films[5];
+    const start = new Date(Date.now() - 10 * 60_000);
+    const end = new Date(start.getTime() + ((film.duration ?? 120) + 15) * 60_000);
+    const screening = await prisma.screening.create({
+      data: {
+        hallId: hall.hallId,
+        cinemaId: hall.cinemaId,
+        filmId: film.filmId,
+        versionName: "2D",
+        language: "国语",
+        startTime: start,
+        endTime: end,
+        basePrice: 45,
+        totalSeat: hall.rowCount * hall.colCount,
+        soldCount: 0,
+        status: 1,
       },
     });
-    idByCode.set(spec.code, row.id);
+    screeningIds.push({ screeningId: screening.screeningId, startTime: start, endTime: end, basePrice: 45, cinemaId: hall.cinemaId, hallId: hall.hallId, filmId: film.filmId });
+
+    const seats = await prisma.hallSeat.findMany({ where: { hallId: hall.hallId } });
+    await prisma.screeningSeat.createMany({
+      data: seats.map((seat) => ({
+        screeningId: screening.screeningId,
+        seatId: seat.seatId,
+        seatNo: seat.seatNo,
+        seatType: seat.seatType ?? 1,
+        price: Math.round(45 * (seat.seatType === 3 ? 1.2 : seat.seatType === 2 ? 1.1 : 1) * 100) / 100,
+        saleStatus: 0,
+        version: 0,
+      })),
+    });
   }
 
-  for (const spec of PERMISSIONS.filter((p) => p.parent)) {
-    const parentId = idByCode.get(spec.parent as string);
-    if (!parentId) throw new Error(`父级权限不存在: ${spec.parent}`);
-    const row = await prisma.permission.upsert({
-      where: { code: spec.code },
-      update: { name: spec.name, path: spec.path, sort: spec.sort, parentId },
-      create: {
-        code: spec.code,
-        name: spec.name,
-        path: spec.path,
-        sort: spec.sort,
-        parentId,
-        type: PermissionType.MENU,
+  // ---------- 历史订单（近 7 天，已支付） ----------
+  const allSeats = await prisma.screeningSeat.findMany({ where: { saleStatus: 0 } });
+  const byScreening = new Map<number, typeof allSeats>();
+  for (const seat of allSeats) {
+    const list = byScreening.get(seat.screeningId) ?? [];
+    list.push(seat);
+    byScreening.set(seat.screeningId, list);
+  }
+
+  let orderSeq = 0;
+  for (let i = 0; i < 150; i += 1) {
+    const screening = screeningIds[i % screeningIds.length];
+    const pool = byScreening.get(screening.screeningId) ?? [];
+    if (pool.length < 4) continue;
+    const picks = pool.splice(0, (i % 3) + 1);
+    if (picks.length === 0) continue;
+
+    const member = i % 3 === 0 ? member2 : member1;
+    const amount = picks.reduce((sum, s) => sum + Number(s.price), 0);
+    const createdAt = new Date(Date.now() - (i * 47 + 13) * 60_000);
+    const orderNo = `TK${createdAt.getFullYear()}${pad(createdAt.getMonth() + 1)}${pad(createdAt.getDate())}${pad(createdAt.getHours())}${pad(createdAt.getMinutes())}${String(10000 + i).slice(-5)}`;
+
+    const order = await prisma.ticketOrder.create({
+      data: {
+        orderNo,
+        memberId: member.memberId,
+        cinemaId: screening.cinemaId,
+        screeningId: screening.screeningId,
+        ticketCount: picks.length,
+        totalAmount: amount,
+        discountAmount: 0,
+        payableAmount: amount,
+        payChannel: i % 4 === 0 ? "ALIPAY" : "WECHAT",
+        payStatus: 1,
+        orderStatus: 2,
+        createTime: createdAt,
+        payTime: createdAt,
       },
     });
-    idByCode.set(spec.code, row.id);
-  }
+    orderSeq += 1;
 
-  return idByCode;
-}
+    await prisma.orderItem.createMany({ data: picks.map((s) => ({ orderId: order.orderId, seatId: s.seatId, seatNo: s.seatNo, seatType: s.seatType, unitPrice: s.price })) });
+    await prisma.screening.update({ where: { screeningId: screening.screeningId }, data: { soldCount: { increment: picks.length } } });
+    await prisma.payment.create({ data: { orderNo, payChannel: order.payChannel, tradeNo: `TRADE${100000 + i}`, amount: amount, payStatus: 1, payTime: createdAt } });
 
-async function seedTenant(spec: TenantSpec, permissionIds: Map<string, string>) {
-  const tenant = await prisma.tenant.upsert({
-    where: { code: spec.code },
-    update: { name: spec.name, status: TenantStatus.ACTIVE },
-    create: { code: spec.code, name: spec.name, status: TenantStatus.ACTIVE },
-  });
-
-  const deptIds = new Map<string, string>();
-  for (const dept of spec.departments.filter((d) => !d.parent)) {
-    const row = await prisma.department.upsert({
-      where: { tenantId_code: { tenantId: tenant.id, code: dept.code } },
-      update: { name: dept.name },
-      create: { tenantId: tenant.id, code: dept.code, name: dept.name },
-    });
-    deptIds.set(dept.code, row.id);
-  }
-  for (const dept of spec.departments.filter((d) => d.parent)) {
-    const parentId = deptIds.get(dept.parent as string);
-    if (!parentId) throw new Error(`父级部门不存在: ${dept.parent}`);
-    const row = await prisma.department.upsert({
-      where: { tenantId_code: { tenantId: tenant.id, code: dept.code } },
-      update: { name: dept.name, parentId },
-      create: { tenantId: tenant.id, code: dept.code, name: dept.name, parentId },
-    });
-    deptIds.set(dept.code, row.id);
-  }
-
-  const roleIds = new Map<string, string>();
-  for (const role of spec.roles) {
-    const row = await prisma.role.upsert({
-      where: { tenantId_code: { tenantId: tenant.id, code: role.code } },
-      update: { name: role.name, description: role.description, dataScope: role.scope },
-      create: {
-        tenantId: tenant.id,
-        code: role.code,
-        name: role.name,
-        description: role.description,
-        dataScope: role.scope,
-      },
-    });
-    roleIds.set(role.code, row.id);
-
-    // 只给"还没有任何权限"的角色做初始化。
-    // 否则每次部署执行 seed 都会把管理员在界面上调整过的权限清空。
-    const granted = await prisma.rolePermission.count({ where: { roleId: row.id } });
-    if (granted === 0) {
-      await prisma.rolePermission.createMany({
-        data: role.permissions.map((code) => ({
-          roleId: row.id,
-          permissionId: permissionIds.get(code) as string,
-        })),
-        skipDuplicates: true,
+    for (const [idx, seat] of picks.entries()) {
+      await prisma.screeningSeat.update({ where: { id: seat.id }, data: { saleStatus: 2, orderId: order.orderId, version: { increment: 1 } } });
+      await prisma.ticket.create({
+        data: {
+          ticketNo: `T${orderNo}${String(idx + 1).padStart(2, "0")}`,
+          orderId: order.orderId,
+          orderNo,
+          screeningId: screening.screeningId,
+          seatNo: seat.seatNo,
+          qrUuid: `${orderNo}${idx}`.padEnd(32, "0").slice(0, 32),
+          md5Check: "seedmd5" + String(i).padStart(25, "0").slice(0, 25),
+          validFrom: new Date(screening.startTime.getTime() - 15 * 60_000),
+          validTo: new Date(screening.endTime.getTime() + 10 * 60_000),
+          ticketStatus: 0,
+          createTime: createdAt,
+        },
       });
     }
   }
 
-  for (const user of spec.users) {
-    const roleId = roleIds.get(user.role);
-    if (!roleId) throw new Error(`角色不存在: ${user.role}`);
-    const row = await prisma.user.upsert({
-      where: { tenantId_email: { tenantId: tenant.id, email: user.email } },
-      update: {
-        name: user.name,
-        status: UserStatus.ACTIVE,
-        departmentId: user.department ? deptIds.get(user.department) : null,
-      },
-      create: {
-        tenantId: tenant.id,
-        email: user.email,
-        name: user.name,
-        passwordHash: hashSync(user.password, 10),
-        status: UserStatus.ACTIVE,
-        departmentId: user.department ? deptIds.get(user.department) : null,
-      },
-    });
-    await prisma.userRole.createMany({
-      data: [{ userId: row.id, roleId }],
-      skipDuplicates: true,
-    });
-  }
-
-  return tenant.id;
-}
-
-const DEMO_FORMS = [
-  {
-    code: "certificate",
-    name: "在读证明申请",
-    description: "申请开具在读证明，支持自取或邮寄。",
-    schema: {
-      title: "在读证明申请",
-      description: "填写后由院系与教务处审核，通常 3 个工作日内办结。",
-      submitLabel: "提交申请",
-      fields: [
-        { id: "studentNo", type: "text", label: "学号", required: true, width: "half", placeholder: "例如 2023010101" },
-        { id: "name", type: "text", label: "姓名", required: true, width: "half" },
-        {
-          id: "purpose",
-          type: "select",
-          label: "用途",
-          required: true,
-          options: [
-            { label: "出国留学", value: "abroad" },
-            { label: "实习", value: "intern" },
-            { label: "考研", value: "postgrad" },
-            { label: "其他", value: "other" },
-          ],
-        },
-        { id: "copies", type: "number", label: "份数", required: true, width: "half", defaultValue: 1, rules: { min: 1, max: 5 } },
-        { id: "needMail", type: "switch", label: "需要邮寄", width: "half" },
-        {
-          id: "address",
-          type: "textarea",
-          label: "收件地址",
-          required: true,
-          rows: 2,
-          visibleWhen: { field: "needMail", equals: true },
-          help: "仅在选择邮寄时填写。",
-        },
-        { id: "remark", type: "textarea", label: "备注", rows: 3, rules: { maxLength: 200 } },
-      ],
-    },
-  },
-  {
-    code: "leave",
-    name: "学生请假申请",
-    description: "三天以内由辅导员审批，超过三天需院系复核。",
-    schema: {
-      title: "学生请假申请",
-      description: "请如实填写请假事由与联系方式。",
-      submitLabel: "提交请假",
-      fields: [
-        { id: "reason", type: "textarea", label: "请假事由", required: true, rows: 3, rules: { minLength: 5, maxLength: 200 } },
-        { id: "startDate", type: "date", label: "开始日期", required: true, width: "half" },
-        { id: "endDate", type: "date", label: "结束日期", required: true, width: "half" },
-        { id: "contact", type: "phone", label: "联系电话", required: true, width: "half" },
-        {
-          id: "type",
-          type: "radio",
-          label: "请假类型",
-          required: true,
-          options: [
-            { label: "事假", value: "personal" },
-            { label: "病假", value: "sick" },
-            { label: "公假", value: "public" },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    code: "thesis",
-    name: "优秀论文评选",
-    description: "提交论文参评，两位专家会签通过后进入公示。",
-    schema: {
-      title: "优秀论文评选",
-      description: "提交后需要两位专家都同意，任一专家退回即终止。",
-      submitLabel: "提交参评",
-      fields: [
-        { id: "paperTitle", type: "text", label: "论文题目", required: true },
-        { id: "venue", type: "text", label: "发表期刊或会议", required: true, width: "half" },
-        { id: "publishedAt", type: "date", label: "发表日期", required: true, width: "half" },
-        { id: "summary", type: "textarea", label: "成果简介", required: true, rows: 4, rules: { maxLength: 500 } },
-      ],
-    },
-  },
-  {
-    code: "room",
-    name: "教室借用申请",
-    description: "借用教室办活动，后勤处任一人审批即可。",
-    schema: {
-      title: "教室借用申请",
-      description: "提交后由后勤处审批，任一位老师同意即通过。",
-      submitLabel: "提交申请",
-      fields: [
-        { id: "room", type: "text", label: "教室", required: true, width: "half", placeholder: "例如 教三 201" },
-        { id: "useDate", type: "date", label: "使用日期", required: true, width: "half" },
-        { id: "purpose", type: "textarea", label: "用途", required: true, rows: 3 },
-      ],
-    },
-  },
-];
-
-
-const DEMO_WORKFLOWS = [
-  {
-    code: "leave-approval",
-    name: "请假审批",
-    description: "辅导员审批后，病假追加院系复核，其余直接结束。",
-    schema: {
-      nodes: [
-        { id: "start", type: "start", name: "发起" },
-        { id: "counselor", type: "approval", name: "辅导员审批", assignee: { type: "role", value: "approver" } },
-        { id: "college", type: "approval", name: "院系复核", assignee: { type: "role", value: "tenant_admin" } },
-        { id: "end", type: "end", name: "结束" },
-      ],
-      edges: [
-        { from: "start", to: "counselor" },
-        {
-          from: "counselor",
-          to: "college",
-          label: "病假需院系复核",
-          condition: { field: "type", op: "eq", value: "sick" },
-        },
-        { from: "counselor", to: "end", label: "其他情况" },
-        { from: "college", to: "end" },
-      ],
-    },
-  },
-  {
-    code: "certificate-approval",
-    name: "在读证明审批",
-    description: "教务处一級审批后办结。",
-    schema: {
-      nodes: [
-        { id: "start", type: "start", name: "发起" },
-        { id: "office", type: "approval", name: "教务处审核", assignee: { type: "role", value: "tenant_admin" } },
-        { id: "end", type: "end", name: "结束" },
-      ],
-      edges: [
-        { from: "start", to: "office" },
-        { from: "office", to: "end" },
-      ],
-    },
-  },
-  {
-    code: "thesis-approval",
-    name: "优秀论文评选审批",
-    description: "两位专家会签，全部同意才算通过。",
-    schema: {
-      nodes: [
-        { id: "start", type: "start", name: "发起" },
-        {
-          id: "review",
-          type: "approval",
-          name: "专家评审（会签）",
-          approvalMode: "all",
-          assignees: [
-            { type: "role", value: "approver" },
-            { type: "role", value: "tenant_admin" },
-          ],
-        },
-        { id: "end", type: "end", name: "结束" },
-      ],
-      edges: [
-        { from: "start", to: "review" },
-        { from: "review", to: "end" },
-      ],
-    },
-  },
-  {
-    code: "room-approval",
-    name: "教室借用审批",
-    description: "后勤处任一人同意即可通过（或签）。",
-    schema: {
-      nodes: [
-        { id: "start", type: "start", name: "发起" },
-        {
-          id: "logistics",
-          type: "approval",
-          name: "后勤处审批（或签）",
-          approvalMode: "any",
-          assignees: [
-            { type: "role", value: "approver" },
-            { type: "role", value: "tenant_admin" },
-          ],
-        },
-        { id: "end", type: "end", name: "结束" },
-      ],
-      edges: [
-        { from: "start", to: "logistics" },
-        { from: "logistics", to: "end" },
-      ],
-    },
-  },
-];
-
-const DEMO_SERVICES = [
-  {
-    code: "certificate",
-    name: "在读证明",
-    description: "开具在读证明，支持自取或邮寄，教务处审核后办结。",
-    category: "证明办理",
-    formCode: "certificate",
-    workflowCode: "certificate-approval",
-    sort: 1,
-  },
-  {
-    code: "leave",
-    name: "学生请假",
-    description: "三天以内辅导员审批，病假追加院系复核。",
-    category: "学籍事务",
-    formCode: "leave",
-    workflowCode: "leave-approval",
-    sort: 2,
-  },
-  {
-    code: "thesis",
-    name: "优秀论文评选",
-    description: "报送参评论文，两位专家会签通过后公示。",
-    category: "成果申报",
-    formCode: "thesis",
-    workflowCode: "thesis-approval",
-    sort: 3,
-  },
-  {
-    code: "room",
-    name: "教室借用",
-    description: "借用教室办活动，后勤处任一人审批即可。",
-    category: "场地服务",
-    formCode: "room",
-    workflowCode: "room-approval",
-    sort: 4,
-  },
-];
-
-async function seedServices(tenantId: string) {
-  for (const service of DEMO_SERVICES) {
-    await prisma.serviceItem.upsert({
-      where: { tenantId_code: { tenantId, code: service.code } },
-      update: { ...service, tenantId, status: "ACTIVE" },
-      create: { ...service, tenantId, status: "ACTIVE" },
-    });
-  }
-}
-
-
-const DEMO_DOCUMENTS = [
-  {
-    title: "在读证明办理办法",
-    category: "证明办理",
-    content: `一、适用范围
-本办法适用于在校本科生申请开具在读证明。已毕业学生请前往档案馆办理学历证明。
-
-二、办理流程
-学生登录办事大厅提交申请，填写学号、姓名、用途与份数。申请提交后由教务处审核，审核通过后制作证明。
-
-三、办理时限
-教务处自收到申请之日起三个工作日内办结。寒暑假期间办理时间顺延，具体以通知为准。
-
-四、领取方式
-默认到教务处窗口自取，需携带学生证。如需邮寄，请在申请时勾选邮寄并填写收件地址，邮寄费用由学生自理。
-
-五、收费标准
-每人每学期前两份免费，超出的每份收取工本费五元。`,
-  },
-  {
-    title: "学生请假管理规定",
-    category: "学籍事务",
-    content: `一、审批权限
-请假三天以内由辅导员审批。三天以上或病假，需辅导员同意后报院系复核。
-
-二、申请材料
-请假须在办事大厅提交申请，写明事由、起止日期与联系电话。病假需在返校后补交医院证明。
-
-三、销假要求
-请假结束返校后应在一周内办理销假。未按时销假的，按旷课处理。
-
-四、紧急情况
-突发疾病或家庭紧急情况无法事先申请的，可先电话告知辅导员，返校后三日内补办手续。
-
-五、请假期间的安全责任
-请假期间学生的人身与财产安全由本人负责，学院不承担监管责任。`,
-  },
-  {
-    title: "教室与场地预约须知",
-    category: "场地预约",
-    content: `一、预约时间
-教室与会议室需提前两个工作日预约，临时使用请直接联系所在楼宇管理员。
-
-二、预约流程
-在办事大厅选择场地预约事项，填写使用时间、人数与用途，由后勤处审核。审核通过后系统发送确认通知。
-
-三、使用规范
-使用结束后应关闭电源、整理桌椅。损坏设备的，由申请人所在单位承担维修费用。
-
-四、取消与违约
-无法按时使用的，应提前一天取消预约。连续两次预约未使用的，暂停预约权限一个月。`,
-  },
-  {
-    title: "常见问题",
-    category: "常见问题",
-    content: `问：在读证明可以加急吗？
-答：常规办理为三个工作日。确有紧急需求的，可在申请备注中说明原因，由教务处酌情处理。
-
-问：请假超过一周怎么办？
-答：超过一周的请假除辅导员与院系审批外，还需报学生工作处备案。
-
-问：证明可以代领吗？
-答：可以。代领人需携带本人身份证与学生本人的委托说明。
-
-问：办事大厅提交后多久能看到进度？
-答：提交后即可在"我的申请"中查看当前节点，每次审批都会更新状态。`,
-  },
-];
-
-async function seedKnowledge(tenantId: string) {
-  // 已有文档时不再灌入：seed 是初始化，不是覆盖。
-  // 否则每次部署都会删掉运营人员后来补充的知识库内容。
-  const existing = await prisma.knowledgeDocument.count({ where: { tenantId } });
-  if (existing > 0) return;
-
-  for (const doc of DEMO_DOCUMENTS) {
-    const created = await prisma.knowledgeDocument.create({
-      data: { tenantId, title: doc.title, category: doc.category, content: doc.content },
-    });
-    const chunks = chunkText(doc.content, 100);
-    await prisma.knowledgeChunk.createMany({
-      data: chunks.map((content, index) => ({
-        tenantId,
-        documentId: created.id,
-        seq: index,
-        content,
-      })),
-    });
-  }
-}
-
-async function seedWorkflows(tenantId: string) {
-  for (const workflow of DEMO_WORKFLOWS) {
-    await prisma.workflowDefinition.upsert({
-      where: { tenantId_code: { tenantId, code: workflow.code } },
-      update: {
-        name: workflow.name,
-        description: workflow.description,
-        schema: workflow.schema,
-        status: "PUBLISHED",
-      },
-      create: {
-        tenantId,
-        code: workflow.code,
-        name: workflow.name,
-        description: workflow.description,
-        schema: workflow.schema,
-        status: "PUBLISHED",
+  // ---------- 优惠券 ----------
+  const templates = [
+    { name: "新人立减 10 元", faceValue: 10, minAmount: 40, couponType: 1 },
+    { name: "观影满 80 减 20", faceValue: 20, minAmount: 80, couponType: 1 },
+    { name: "黄金座升级券", faceValue: 15, minAmount: 60, couponType: 2 },
+  ];
+  for (const [idx, tpl] of templates.entries()) {
+    const template = await prisma.couponTemplate.create({ data: { ...tpl, totalQty: 500, usedQty: idx * 10, status: 1 } });
+    await prisma.coupon.create({
+      data: {
+        templateId: template.templateId,
+        memberId: idx === 2 ? member2.memberId : member1.memberId,
+        couponName: tpl.name,
+        faceValue: tpl.faceValue,
+        minAmount: tpl.minAmount,
+        channelCode: "APP",
+        effectiveFrom: dayOffset(-10),
+        effectiveTo: dayOffset(20),
+        useStatus: 0,
       },
     });
   }
-}
 
-async function seedForms(tenantId: string) {
-  for (const form of DEMO_FORMS) {
-    await prisma.formDefinition.upsert({
-      where: { tenantId_code: { tenantId, code: form.code } },
-      update: { name: form.name, description: form.description, schema: form.schema, status: "PUBLISHED" },
-      create: {
-        tenantId,
-        code: form.code,
-        name: form.name,
-        description: form.description,
-        schema: form.schema,
-        status: "PUBLISHED",
-      },
-    });
+  // ---------- 卖品 ----------
+  const products = [
+    { name: "小桶爆米花", category: "爆米花", price: 18, costPrice: 5, stock: 120, warnThreshold: 20 },
+    { name: "中桶爆米花", category: "爆米花", price: 25, costPrice: 7, stock: 80, warnThreshold: 20 },
+    { name: "大桶爆米花", category: "爆米花", price: 32, costPrice: 9, stock: 12, warnThreshold: 15 },
+    { name: "可乐（中杯）", category: "饮料", price: 12, costPrice: 3, stock: 200, warnThreshold: 30 },
+    { name: "双人套餐", category: "套餐", price: 59, costPrice: 20, stock: 8, warnThreshold: 10 },
+    { name: "哈根达斯冰淇淋", category: "甜品", price: 28, costPrice: 12, stock: 40, warnThreshold: 10 },
+  ];
+  for (const product of products) {
+    await prisma.concessionProduct.create({ data: { cinemaId: cinema1.cinemaId, ...product, status: 1 } });
   }
-}
 
-async function main() {
-  const permissionIds = await seedPermissions();
-  const tenants = MINIMAL ? TENANTS.slice(0, 1) : TENANTS;
-
-  for (const spec of tenants) {
-    const tenantId = await seedTenant(spec, permissionIds);
-    console.log(`[seed] 租户 ${spec.name} (${spec.code}) -> ${tenantId}`);
-    if (!MINIMAL && spec.code === PRIMARY.code) {
-      await seedForms(tenantId);
-      await seedWorkflows(tenantId);
-      await seedServices(tenantId);
-      await seedKnowledge(tenantId);
-      console.log("[seed] 演示表单、流程与事项已写入");
-    }
+  // ---------- 闸机 ----------
+  for (const [idx, gate] of ["GATE-HD-01", "GATE-HD-02", "GATE-HD-03"].entries()) {
+    await prisma.gateDevice.create({ data: { cinemaId: cinema1.cinemaId, hallId: halls[idx].hallId, deviceSn: gate, ipAddress: `192.168.1.${10 + idx}`, onlineStatus: 1, lastHeartbeat: dayOffset(0) } });
   }
-  if (MINIMAL) console.log("[seed] 精简模式：未灌入演示表单、流程与知识库");
+
+  // ---------- 员工与工单 ----------
+  const employees = [];
+  for (const [idx, emp] of [
+    { name: "王师傅", phone: "13900000001", jobPost: 2, baseSalary: 6000 },
+    { name: "李保洁", phone: "13900000002", jobPost: 3, baseSalary: 4800 },
+    { name: "赵放映", phone: "13900000003", jobPost: 1, baseSalary: 7000 },
+    { name: "孙前台", phone: "13900000004", jobPost: 4, baseSalary: 5200 },
+  ].entries()) {
+    const created = await prisma.employee.create({ data: { cinemaId: cinema1.cinemaId, ...emp, status: 1 } });
+    employees.push(created);
+    await prisma.shift.create({ data: { empId: created.empId, workDate: dayOffset(-idx), shiftType: idx % 2 === 0 ? "早班" : "晚班", startTime: "09:00", endTime: "18:00", status: 1 } });
+    await prisma.attendance.create({ data: { empId: created.empId, workDate: dayOffset(-idx), checkIn: "08:56", checkOut: "18:05", lateMinutes: 0, overtimeHours: 0.5 } });
+    await prisma.payroll.create({ data: { empId: created.empId, payMonth: "2026-11", baseSalary: emp.baseSalary, performBonus: 500, overtimePay: 200, rewardAmount: 100, penaltyAmount: 0, socialTax: 800, netPay: emp.baseSalary + 500 + 200 + 100 - 800, payStatus: 1 } });
+  }
+
+  const woSpecs = [
+    { title: "3 号厅座椅松动", orderType: 1, areaDesc: "3 号厅 D 排", woStatus: 0 },
+    { title: "1 号厅空调异响", orderType: 1, areaDesc: "1 号厅", woStatus: 1 },
+    { title: "前台爆米花机清洗", orderType: 2, areaDesc: "卖品区", woStatus: 2 },
+    { title: "消防通道指示灯更换", orderType: 3, areaDesc: "2 号厅走廊", woStatus: 4 },
+    { title: "卫生间漏水维修", orderType: 1, areaDesc: "一层卫生间", woStatus: 1 },
+  ];
+  for (const [idx, wo] of woSpecs.entries()) {
+    await prisma.workOrder.create({ data: { cinemaId: cinema1.cinemaId, ...wo, assigneeId: employees[idx % employees.length].empId, creatorId: employees[0].empId, planTime: dayOffset(idx - 2, 10), createTime: dayOffset(-idx) } });
+  }
+
+  // ---------- 系统账号与 RBAC ----------
+  const bcrypt = await import("bcryptjs");
+  const hash = (pwd: string) => bcrypt.hashSync(pwd, 10);
+
+  const roles = [
+    { roleCode: "AUDIENCE", roleName: "观众", dataScope: "SELF" },
+    { roleCode: "MERCHANT", roleName: "影院运营", dataScope: "CINEMA" },
+    { roleCode: "STAFF", roleName: "员工", dataScope: "SELF" },
+    { roleCode: "MANAGER", roleName: "值班主管", dataScope: "CINEMA" },
+    { roleCode: "ADMIN", roleName: "平台管理员", dataScope: "ALL" },
+  ];
+  const roleRows = [];
+  for (const role of roles) roleRows.push(await prisma.sysRole.create({ data: role }));
+
+  const perms = [
+    ["audience", "ticket", "购票与会员"],
+    ["merchant", "dashboard", "影院运营"],
+    ["merchant", "schedule", "排片管理"],
+    ["merchant", "aftersale", "退改签监控"],
+    ["staff", "workorder", "工单处理"],
+    ["staff", "payroll", "薪资查看"],
+    ["admin", "analytics", "票房分析"],
+    ["admin", "settlement", "分账结算"],
+    ["admin", "cinema", "影城审核"],
+    ["admin", "system", "系统设置"],
+  ];
+  for (const [module, action, permName] of perms) {
+    await prisma.sysPermission.create({ data: { permCode: `${module}:${action}`, permName, module } });
+  }
+
+  const users = [
+    { username: "audience", password: "Audience@123", realName: "观众小张", phone: "13800000001", userType: 1, cinemaId: null },
+    { username: "merchant", password: "Merchant@123", realName: "影院运营 · 张经理", phone: "13700000001", userType: 2, cinemaId: cinema1.cinemaId },
+    { username: "staff", password: "Staff@123", realName: "员工 · 王师傅", phone: "13900000001", userType: 3, cinemaId: cinema1.cinemaId },
+    { username: "admin", password: "Admin@123", realName: "平台管理员", phone: "13600000001", userType: 9, cinemaId: null },
+  ];
+  for (const user of users) {
+    const created = await prisma.sysUser.create({ data: { ...user, password: hash(user.password), status: 1, createTime: dayOffset(-30) } });
+    const roleCode = user.userType === 1 ? "AUDIENCE" : user.userType === 2 ? "MERCHANT" : user.userType === 3 ? "STAFF" : "ADMIN";
+    const role = roleRows.find((r) => r.roleCode === roleCode);
+    if (role) await prisma.sysUserRole.create({ data: { userId: created.userId, roleId: role.roleId } });
+  }
+
+  await prisma.sysOperationLog.create({ data: { userId: 1, userName: "系统", module: "system", action: "初始化演示数据", ip: "127.0.0.1", result: 1, createTime: dayOffset(0) } });
 
   const counts = {
-    tenants: await prisma.tenant.count(),
-    users: await prisma.user.count(),
-    roles: await prisma.role.count(),
-    permissions: await prisma.permission.count(),
-    departments: await prisma.department.count(),
-    forms: await prisma.formDefinition.count(),
-    workflows: await prisma.workflowDefinition.count(),
-    services: await prisma.serviceItem.count(),
-    documents: await prisma.knowledgeDocument.count(),
-    chunks: await prisma.knowledgeChunk.count(),
+    cinemas: await prisma.cinema.count(),
+    halls: await prisma.cinemaHall.count(),
+    seats: await prisma.hallSeat.count(),
+    films: await prisma.film.count(),
+    screenings: await prisma.screening.count(),
+    screeningSeats: await prisma.screeningSeat.count(),
+    orders: await prisma.ticketOrder.count(),
+    tickets: await prisma.ticket.count(),
+    members: await prisma.member.count(),
+    users: await prisma.sysUser.count(),
   };
-  console.log("[seed] 完成", counts);
+  console.log("演示数据完成：", counts);
+  void pendingCinema;
+  void orderSeq;
 }
 
 main()
   .catch((error) => {
     console.error(error);
-    process.exitCode = 1;
+    process.exit(1);
   })
   .finally(async () => {
     await prisma.$disconnect();

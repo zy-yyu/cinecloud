@@ -1,0 +1,107 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { api, when, yuan } from "@/lib/client";
+import { PcShell, useSessionGuard } from "@/components/pc";
+import { Card, Empty, ErrorBox, Loading, Stat } from "@/components/ui";
+
+type Aftersale = {
+  refundCount: number;
+  refundFee: number;
+  changeCount: number;
+  abnormalAccounts: { orderNo: string; count: number }[];
+  refunds: { refundNo: string; orderNo: string; hoursBefore: number; feeRate: number; refundFee: number; refundAmount: number; applyTime: string }[];
+};
+
+const nav = [
+  { href: "/merchant", label: "销控看板" },
+  { href: "/merchant/schedule", label: "智能排片" },
+  { href: "/merchant/aftersale", label: "退改签监控" },
+];
+
+export default function AftersalePage() {
+  const session = useSessionGuard("/merchant/login", [2, 9]);
+  const cinemaId = session?.cinemaId ?? 1;
+  const [data, setData] = useState<Aftersale | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setData(await api<Aftersale>("/api/merchant/aftersale", { query: { cinemaId } }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "加载失败");
+    } finally {
+      setLoading(false);
+    }
+  }, [cinemaId]);
+
+  useEffect(() => {
+    if (session) void load();
+  }, [session, load]);
+
+  return (
+    <PcShell title="影院运营端" items={nav}>
+      <div className="space-y-4">
+        {loading ? <Loading /> : null}
+        {error ? <ErrorBox message={error} onRetry={load} /> : null}
+
+        {data ? (
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Stat label="退票笔数" value={data.refundCount} />
+              <Stat label="退票手续费" value={`¥${yuan(data.refundFee)}`} tone="brand" />
+              <Stat label="改签笔数" value={data.changeCount} />
+            </div>
+
+            <Card>
+              <h2 className="mb-3 text-sm font-semibold">1 小时内退改签 ≥3 次的异常账户</h2>
+              {data.abnormalAccounts.length === 0 ? <p className="text-xs text-muted">暂无异常</p> : null}
+              {data.abnormalAccounts.map((row) => (
+                <div key={row.orderNo} className="flex items-center justify-between border-b border-line py-1.5 text-xs last:border-0">
+                  <span className="font-mono">{row.orderNo}</span>
+                  <span className="text-amber-600">{row.count} 次</span>
+                </div>
+              ))}
+            </Card>
+
+            <Card>
+              <h2 className="mb-3 text-sm font-semibold">退票明细</h2>
+              {data.refunds.length === 0 ? <Empty title="暂无退票记录" /> : null}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="text-muted">
+                    <tr>
+                      <th className="py-2">退票单号</th>
+                      <th className="py-2">订单号</th>
+                      <th className="py-2">距开映(小时)</th>
+                      <th className="py-2">费率</th>
+                      <th className="py-2">手续费</th>
+                      <th className="py-2">实退</th>
+                      <th className="py-2">申请时间</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.refunds.map((row) => (
+                      <tr key={row.refundNo} className="border-t border-line">
+                        <td className="py-2 font-mono">{row.refundNo}</td>
+                        <td className="py-2 font-mono">{row.orderNo}</td>
+                        <td className="py-2">{row.hoursBefore.toFixed(2)}</td>
+                        <td className="py-2">{(row.feeRate * 100).toFixed(0)}%</td>
+                        <td className="py-2 font-mono">¥{yuan(row.refundFee)}</td>
+                        <td className="py-2 font-mono text-brand">¥{yuan(row.refundAmount)}</td>
+                        <td className="py-2 text-muted">{when(row.applyTime)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          </>
+        ) : null}
+      </div>
+    </PcShell>
+  );
+}

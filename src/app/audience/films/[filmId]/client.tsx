@@ -1,0 +1,110 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { api, when, yuan } from "@/lib/client";
+import { H5Shell, H5Header } from "@/components/h5";
+import { Empty, ErrorBox, Loading } from "@/components/ui";
+
+type Film = { filmId: number; title: string; poster: string; category: string; duration: number; score: number; director: string; actors: string; synopsis: string };
+type Screening = { screeningId: number; startTime: string; endTime: string; versionName: string; basePrice: number; totalSeat: number; soldCount: number; remain: number; cinemaId: number; hallId: number };
+
+const dayOptions = Array.from({ length: 4 }, (_, index) => {
+  const date = new Date();
+  date.setDate(date.getDate() + index);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    value: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+    label: index === 0 ? "今天" : index === 1 ? "明天" : `${date.getMonth() + 1}/${date.getDate()}`,
+  };
+});
+
+export default function FilmDetailPage() {
+  const params = useParams<{ filmId: string }>();
+  const filmId = Number(params.filmId);
+  const [film, setFilm] = useState<Film | null>(null);
+  const [screenings, setScreenings] = useState<Screening[]>([]);
+  const [date, setDate] = useState(dayOptions[0].value);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadScreenings = useCallback(async (day: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const list = await api<Screening[]>("/api/screenings", { query: { filmId, date: day } });
+      setScreenings(list);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "场次加载失败");
+    } finally {
+      setLoading(false);
+    }
+  }, [filmId]);
+
+  useEffect(() => {
+    api<Film>(`/api/films/${filmId}`)
+      .then(setFilm)
+      .catch((err) => setError(err instanceof Error ? err.message : "影片加载失败"));
+    void loadScreenings(date);
+  }, [filmId, date, loadScreenings]);
+
+  return (
+    <H5Shell>
+      <H5Header title={film?.title ?? "影片详情"} back="/audience" />
+
+      {film ? (
+        <div className="relative bg-[#0b1220] pb-6 text-white">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={film.poster} alt={film.title} className="h-56 w-full object-cover opacity-60" />
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0b1220] to-transparent p-4">
+            <h2 className="text-xl font-semibold">{film.title}</h2>
+            <p className="mt-1 text-xs text-white/70">
+              {film.category} · {film.duration} 分钟 · 评分 {Number(film.score).toFixed(1)}
+            </p>
+            <p className="mt-1 text-xs text-white/50">导演 {film.director} · {film.actors}</p>
+          </div>
+        </div>
+      ) : null}
+
+      {film ? <p className="px-4 py-3 text-sm leading-6 text-muted">{film.synopsis}</p> : null}
+
+      <div className="flex gap-2 overflow-x-auto px-4 pb-3">
+        {dayOptions.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => {
+              setDate(option.value);
+              void loadScreenings(option.value);
+            }}
+            className={`min-h-10 shrink-0 rounded-full px-4 text-sm ${date === option.value ? "bg-brand text-white" : "bg-white text-muted"}`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-3 px-4 pb-6">
+        {loading ? <Loading text="正在查询场次…" /> : null}
+        {error ? <ErrorBox message={error} onRetry={() => loadScreenings(date)} /> : null}
+        {!loading && !error && screenings.length === 0 ? <Empty title="当天暂无场次" hint="换个日期看看" /> : null}
+
+        {screenings.map((item) => (
+          <Link key={item.screeningId} href={`/audience/screenings/${item.screeningId}`} className="flex items-center justify-between rounded-2xl bg-white p-4 shadow-sm">
+            <div>
+              <p className="font-mono text-lg font-semibold">{when(item.startTime).slice(-5)}</p>
+              <p className="mt-1 text-xs text-muted">
+                {item.versionName} · 余票 {item.remain}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="font-mono text-base font-semibold text-brand">¥{yuan(item.basePrice)}</p>
+              <p className="mt-1 text-xs text-muted">起</p>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </H5Shell>
+  );
+}

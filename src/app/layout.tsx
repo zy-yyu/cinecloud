@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     template: `%s · ${site.name}`,
   },
   description: site.description,
-  keywords: ["智能应用底座", "低代码表单", "流程引擎", "多租户", "知识库问答"],
+  keywords: ["影院票务", "选座购票", "排片管理", "分账结算", "会员营销"],
   openGraph: {
     title: site.name,
     description: site.description,

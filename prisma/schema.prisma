@@ -1,6 +1,5 @@
-// 云枢 NexBase 数据模型
-// 约定：表名与列名统一 snake_case，通过 @map / @@map 显式映射。
-// 所有租户级业务表都带 tenantId，隔离由应用层与索引共同保证。
+// 智影云 · 影院智能票务与运营管理系统
+// 43 张表（与 build-kit/schema.sql 对应，PostgreSQL 版本）
 
 generator client {
   provider = "prisma-client"
@@ -11,524 +10,565 @@ datasource db {
   provider = "postgresql"
 }
 
-enum TenantStatus {
-  ACTIVE
-  SUSPENDED
+model Cinema {
+  cinemaId Int @id @default(autoincrement()) @map("cinema_id")
+  name String @db.VarChar(64) @map("name")
+  address String @db.VarChar(200) @map("address")
+  geoPoint String? @db.VarChar(64) @map("geo_point")
+  businessLicense String? @db.VarChar(64) @map("business_license")
+  depositAmount Decimal? @db.Decimal(12, 2) @default(0) @map("deposit_amount")
+  contactPhone String? @db.VarChar(20) @map("contact_phone")
+  auditStatus Int? @default(0) @map("audit_status")
+  status Int? @default(1) @map("status")
+  createTime DateTime? @map("create_time")
+  halls CinemaHall[]
+  screenings Screening[]
+  orders TicketOrder[]
+  @@map("biz_cinema")
 }
 
-enum UserStatus {
-  ACTIVE
-  DISABLED
-  PENDING
+model CinemaHall {
+  hallId Int @id @default(autoincrement()) @map("hall_id")
+  cinemaId Int @map("cinema_id")
+  hallName String @db.VarChar(32) @map("hall_name")
+  hallType Int? @default(1) @map("hall_type")
+  rowCount Int? @default(8) @map("row_count")
+  colCount Int? @default(12) @map("col_count")
+  facilityDesc String? @db.VarChar(200) @map("facility_desc")
+  status Int? @default(1) @map("status")
+  cinema Cinema @relation(fields: [cinemaId], references: [cinemaId])
+  seats HallSeat[]
+  screenings Screening[]
+  @@map("biz_hall")
 }
 
-enum DataScope {
-  ALL
-  DEPARTMENT
-  DEPARTMENT_AND_CHILDREN
-  SELF
+model HallSeat {
+  seatId Int @id @default(autoincrement()) @map("seat_id")
+  hallId Int @map("hall_id")
+  seatNo String @db.VarChar(12) @map("seat_no")
+  rowNo Int @map("row_no")
+  colNo Int @map("col_no")
+  seatType Int? @default(1) @map("seat_type")
+  status Int? @default(1) @map("status")
+  hall CinemaHall @relation(fields: [hallId], references: [hallId])
+  @@map("biz_seat")
 }
 
-enum PermissionType {
-  MENU
-  BUTTON
-  API
+model Film {
+  filmId Int @id @default(autoincrement()) @map("film_id")
+  title String @db.VarChar(64) @map("title")
+  poster String? @db.VarChar(200) @map("poster")
+  category String? @db.VarChar(64) @map("category")
+  duration Int? @map("duration")
+  score Decimal? @db.Decimal(3, 1) @map("score")
+  director String? @db.VarChar(32) @map("director")
+  actors String? @db.VarChar(200) @map("actors")
+  synopsis String? @db.VarChar(1000) @map("synopsis")
+  releaseDate DateTime? @db.Date @map("release_date")
+  status Int? @default(1) @map("status")
+  versions FilmVersion[]
+  screenings Screening[]
+  @@map("biz_film")
 }
 
-model Tenant {
-  id           String       @id @default(cuid())
-  code         String       @unique
-  name         String
-  status       TenantStatus @default(ACTIVE)
-  plan         String       @default("free")
-  contactName  String?      @map("contact_name")
-  contactPhone String?      @map("contact_phone")
-  expiresAt    DateTime?    @map("expires_at")
-  createdAt    DateTime     @default(now()) @map("created_at")
-  updatedAt    DateTime     @updatedAt @map("updated_at")
-
-  users               User[]
-  departments         Department[]
-  roles               Role[]
-  auditLogs           AuditLog[]
-  formDefinitions     FormDefinition[]
-  workflowDefinitions WorkflowDefinition[]
-  workflowInstances   WorkflowInstance[]
-  serviceItems        ServiceItem[]
-  knowledgeDocuments  KnowledgeDocument[]
-  attachments         Attachment[]
-  notifications       Notification[]
-  dictionaries        Dictionary[]
-
-  @@map("tenants")
+model FilmVersion {
+  versionId Int @id @default(autoincrement()) @map("version_id")
+  filmId Int @map("film_id")
+  versionName String? @db.VarChar(16) @map("version_name")
+  language String? @db.VarChar(16) @map("language")
+  status Int? @default(1) @map("status")
+  film Film @relation(fields: [filmId], references: [filmId])
+  @@map("biz_film_version")
 }
 
-model User {
-  id           String     @id @default(cuid())
-  tenantId     String     @map("tenant_id")
-  email        String
-  phone        String?
-  name         String
-  passwordHash String     @map("password_hash")
-  status       UserStatus @default(ACTIVE)
-  departmentId String?    @map("department_id")
-  lastLoginAt  DateTime?  @map("last_login_at")
-  createdAt    DateTime   @default(now()) @map("created_at")
-  updatedAt    DateTime   @updatedAt @map("updated_at")
-
-  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  department Department? @relation(fields: [departmentId], references: [id])
-  roles      UserRole[]
-  auditLogs  AuditLog[]
-  sessions   Session[]
-  passwordResetTokens PasswordResetToken[]
-  attachments Attachment[]
-  notifications Notification[]
-
-  notificationPreferences NotificationPreference[]
-
-  initiatedWorkflows WorkflowInstance[] @relation("Initiator")
-  assignedTasks      WorkflowTask[]
-  workflowLogs       WorkflowLog[]
-
-  @@unique([tenantId, email])
-  @@index([tenantId, departmentId])
-  @@map("users")
+model Screening {
+  screeningId Int @id @default(autoincrement()) @map("screening_id")
+  hallId Int @map("hall_id")
+  cinemaId Int @map("cinema_id")
+  filmId Int @map("film_id")
+  versionName String? @db.VarChar(16) @default("2D") @map("version_name")
+  language String? @db.VarChar(16) @default("国语") @map("language")
+  startTime DateTime @map("start_time")
+  endTime DateTime @map("end_time")
+  basePrice Decimal @db.Decimal(10, 2) @map("base_price")
+  totalSeat Int? @default(0) @map("total_seat")
+  soldCount Int? @default(0) @map("sold_count")
+  status Int? @default(1) @map("status")
+  createTime DateTime? @map("create_time")
+  film Film @relation(fields: [filmId], references: [filmId])
+  hall CinemaHall @relation(fields: [hallId], references: [hallId])
+  cinema Cinema @relation(fields: [cinemaId], references: [cinemaId])
+  seats ScreeningSeat[]
+  orders TicketOrder[]
+  @@map("biz_screening")
 }
 
-model Department {
-  id        String   @id @default(cuid())
-  tenantId  String   @map("tenant_id")
-  parentId  String?  @map("parent_id")
-  name      String
-  code      String
-  sort      Int      @default(0)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-
-  tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  parent   Department?  @relation("DepartmentTree", fields: [parentId], references: [id])
-  children Department[] @relation("DepartmentTree")
-  users    User[]
-
-  @@unique([tenantId, code])
-  @@index([tenantId, parentId])
-  @@map("departments")
+model ScreeningSeat {
+  id Int @id @default(autoincrement()) @map("id")
+  screeningId Int @map("screening_id")
+  seatId Int @map("seat_id")
+  seatNo String? @db.VarChar(12) @map("seat_no")
+  seatType Int? @default(1) @map("seat_type")
+  price Decimal @db.Decimal(10, 2) @map("price")
+  saleStatus Int? @default(0) @map("sale_status")
+  version Int? @default(0) @map("version")
+  orderId Int? @map("order_id")
+  screening Screening @relation(fields: [screeningId], references: [screeningId])
+  @@map("biz_screening_seat")
 }
 
-model Role {
-  id          String    @id @default(cuid())
-  tenantId    String    @map("tenant_id")
-  code        String
-  name        String
-  description String?
-  dataScope   DataScope @default(SELF) @map("data_scope")
-  isSystem    Boolean   @default(false) @map("is_system")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
-
-  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  users       UserRole[]
-  permissions RolePermission[]
-
-  @@unique([tenantId, code])
-  @@map("roles")
+model SeatLock {
+  id Int @id @default(autoincrement()) @map("id")
+  screeningId Int @map("screening_id")
+  seatId Int @map("seat_id")
+  lockToken String @db.VarChar(64) @map("lock_token")
+  expireTime DateTime @map("expire_time")
+  memberId Int? @map("member_id")
+  @@map("biz_seat_lock")
 }
 
-model Permission {
-  id        String         @id @default(cuid())
-  code      String         @unique
-  name      String
-  type      PermissionType @default(MENU)
-  parentId  String?        @map("parent_id")
-  path      String?
-  icon      String?
-  sort      Int            @default(0)
-  createdAt DateTime       @default(now()) @map("created_at")
-
-  parent   Permission?      @relation("PermissionTree", fields: [parentId], references: [id])
-  children Permission[]     @relation("PermissionTree")
-  roles    RolePermission[]
-
-  @@index([parentId])
-  @@map("permissions")
+model SchedulePlan {
+  planId Int @id @default(autoincrement()) @map("plan_id")
+  cinemaId Int @map("cinema_id")
+  planDate DateTime @db.Date @map("plan_date")
+  algorithm String? @db.VarChar(32) @map("algorithm")
+  confirmStatus Int? @default(0) @map("confirm_status")
+  createTime DateTime? @map("create_time")
+  @@map("biz_schedule_plan")
 }
 
-model UserRole {
-  userId    String   @map("user_id")
-  roleId    String   @map("role_id")
-  createdAt DateTime @default(now()) @map("created_at")
+model PricingRule {
+  ruleId Int @id @default(autoincrement()) @map("rule_id")
+  cinemaId Int @map("cinema_id")
+  ruleName String? @db.VarChar(64) @map("rule_name")
+  ruleType String? @db.VarChar(32) @map("rule_type")
+  coefficient Decimal? @db.Decimal(6, 4) @default(1.0) @map("coefficient")
+  timeRange String? @db.VarChar(64) @map("time_range")
+  priority Int? @default(10) @map("priority")
+  status Int? @default(1) @map("status")
+  @@map("biz_pricing_rule")
+}
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+model TicketOrder {
+  orderId Int @id @default(autoincrement()) @map("order_id")
+  orderNo String @db.VarChar(32) @map("order_no")
+  memberId Int? @map("member_id")
+  cinemaId Int? @map("cinema_id")
+  screeningId Int? @map("screening_id")
+  channelId Int? @map("channel_id")
+  ticketCount Int? @default(1) @map("ticket_count")
+  totalAmount Decimal? @db.Decimal(10, 2) @default(0) @map("total_amount")
+  discountAmount Decimal? @db.Decimal(10, 2) @default(0) @map("discount_amount")
+  payableAmount Decimal? @db.Decimal(10, 2) @default(0) @map("payable_amount")
+  payChannel String? @db.VarChar(16) @map("pay_channel")
+  pointsUsed Int? @default(0) @map("points_used")
+  couponId Int? @map("coupon_id")
+  payStatus Int? @default(0) @map("pay_status")
+  orderStatus Int? @default(0) @map("order_status")
+  lockExpireTime DateTime? @map("lock_expire_time")
+  createTime DateTime? @map("create_time")
+  payTime DateTime? @map("pay_time")
+  member Member? @relation(fields: [memberId], references: [memberId])
+  screening Screening? @relation(fields: [screeningId], references: [screeningId])
+  cinema Cinema? @relation(fields: [cinemaId], references: [cinemaId])
+  items OrderItem[]
+  tickets Ticket[]
+  refunds Refund[]
+  changes ChangeOrder[]
+  @@map("biz_order")
+}
 
+model OrderItem {
+  itemId Int @id @default(autoincrement()) @map("item_id")
+  orderId Int @map("order_id")
+  seatId Int? @map("seat_id")
+  seatNo String? @db.VarChar(12) @map("seat_no")
+  seatType Int? @default(1) @map("seat_type")
+  unitPrice Decimal? @db.Decimal(10, 2) @map("unit_price")
+  order TicketOrder @relation(fields: [orderId], references: [orderId])
+  @@map("biz_order_item")
+}
+
+model Payment {
+  paymentId Int @id @default(autoincrement()) @map("payment_id")
+  orderNo String @db.VarChar(32) @map("order_no")
+  payChannel String? @db.VarChar(16) @map("pay_channel")
+  tradeNo String? @db.VarChar(64) @map("trade_no")
+  amount Decimal? @db.Decimal(10, 2) @map("amount")
+  payStatus Int? @default(0) @map("pay_status")
+  payTime DateTime? @map("pay_time")
+  @@map("biz_payment")
+}
+
+model Ticket {
+  ticketId Int @id @default(autoincrement()) @map("ticket_id")
+  ticketNo String @db.VarChar(40) @map("ticket_no")
+  orderId Int @map("order_id")
+  orderNo String? @db.VarChar(32) @map("order_no")
+  screeningId Int? @map("screening_id")
+  seatNo String? @db.VarChar(12) @map("seat_no")
+  qrUuid String? @db.VarChar(40) @map("qr_uuid")
+  md5Check String? @db.VarChar(32) @map("md5_check")
+  validFrom DateTime? @map("valid_from")
+  validTo DateTime? @map("valid_to")
+  ticketStatus Int? @default(0) @map("ticket_status")
+  checkedAt DateTime? @map("checked_at")
+  createTime DateTime? @map("create_time")
+  order TicketOrder @relation(fields: [orderId], references: [orderId])
+  @@map("biz_ticket")
+}
+
+model GateDevice {
+  gateId Int @id @default(autoincrement()) @map("gate_id")
+  cinemaId Int? @map("cinema_id")
+  hallId Int? @map("hall_id")
+  deviceSn String? @db.VarChar(32) @map("device_sn")
+  ipAddress String? @db.VarChar(32) @map("ip_address")
+  onlineStatus Int? @default(1) @map("online_status")
+  ruleJson String? @db.VarChar(500) @map("rule_json")
+  lastHeartbeat DateTime? @map("last_heartbeat")
+  @@map("biz_gate_device")
+}
+
+model GateLog {
+  logId Int @id @default(autoincrement()) @map("log_id")
+  gateId Int? @map("gate_id")
+  screeningId Int? @map("screening_id")
+  ticketNo String? @db.VarChar(40) @map("ticket_no")
+  verifyResult Int? @default(0) @map("verify_result")
+  failReason String? @db.VarChar(100) @map("fail_reason")
+  verifyTime DateTime? @map("verify_time")
+  @@map("biz_gate_log")
+}
+
+model Refund {
+  refundId Int @id @default(autoincrement()) @map("refund_id")
+  refundNo String @db.VarChar(32) @map("refund_no")
+  orderId Int @map("order_id")
+  orderNo String? @db.VarChar(32) @map("order_no")
+  hoursBefore Decimal? @db.Decimal(6, 2) @map("hours_before")
+  feeRate Decimal? @db.Decimal(5, 4) @map("fee_rate")
+  refundFee Decimal? @db.Decimal(10, 2) @map("refund_fee")
+  refundAmount Decimal? @db.Decimal(10, 2) @map("refund_amount")
+  applyReason String? @db.VarChar(200) @map("apply_reason")
+  auditStatus Int? @default(0) @map("audit_status")
+  applyTime DateTime? @map("apply_time")
+  order TicketOrder @relation(fields: [orderId], references: [orderId])
+  @@map("biz_refund")
+}
+
+model ChangeOrder {
+  changeId Int @id @default(autoincrement()) @map("change_id")
+  orderId Int @map("order_id")
+  orderNo String? @db.VarChar(32) @map("order_no")
+  sourceScreeningId Int? @map("source_screening_id")
+  targetScreeningId Int? @map("target_screening_id")
+  changeFee Decimal? @db.Decimal(10, 2) @map("change_fee")
+  priceDiff Decimal? @db.Decimal(10, 2) @map("price_diff")
+  payAmount Decimal? @db.Decimal(10, 2) @map("pay_amount")
+  changeStatus Int? @default(0) @map("change_status")
+  applyTime DateTime? @map("apply_time")
+  order TicketOrder @relation(fields: [orderId], references: [orderId])
+  @@map("biz_change")
+}
+
+model MemberLevel {
+  levelId Int @id @default(autoincrement()) @map("level_id")
+  levelName String @db.VarChar(32) @map("level_name")
+  discountRate Decimal? @db.Decimal(5, 4) @default(1.0) @map("discount_rate")
+  pointsRatio Decimal? @db.Decimal(5, 4) @default(1.0) @map("points_ratio")
+  benefits String? @db.VarChar(300) @map("benefits")
+  members Member[]
+  @@map("biz_member_level")
+}
+
+model Member {
+  memberId Int @id @default(autoincrement()) @map("member_id")
+  phone String @db.VarChar(20) @map("phone")
+  nickname String? @db.VarChar(32) @map("nickname")
+  avatar String? @db.VarChar(200) @map("avatar")
+  levelId Int? @default(1) @map("level_id")
+  points Int? @default(0) @map("points")
+  balance Decimal? @db.Decimal(10, 2) @default(0) @map("balance")
+  totalSpend Decimal? @db.Decimal(10, 2) @default(0) @map("total_spend")
+  registerTime DateTime? @map("register_time")
+  status Int? @default(1) @map("status")
+  level MemberLevel? @relation(fields: [levelId], references: [levelId])
+  orders TicketOrder[]
+  coupons Coupon[]
+  @@map("biz_member")
+}
+
+model PointLog {
+  logId Int @id @default(autoincrement()) @map("log_id")
+  memberId Int @map("member_id")
+  changeType Int? @default(1) @map("change_type")
+  points Int? @map("points")
+  bizNo String? @db.VarChar(40) @map("biz_no")
+  remark String? @db.VarChar(100) @map("remark")
+  createTime DateTime? @map("create_time")
+  @@map("biz_point_log")
+}
+
+model AllianceMerchant {
+  merchantId Int @id @default(autoincrement()) @map("merchant_id")
+  name String? @db.VarChar(64) @map("name")
+  category String? @db.VarChar(32) @map("category")
+  contact String? @db.VarChar(32) @map("contact")
+  shareRate Decimal? @db.Decimal(5, 4) @default(0.05) @map("share_rate")
+  balance Decimal? @db.Decimal(12, 2) @default(0) @map("balance")
+  status Int? @default(1) @map("status")
+  @@map("biz_alliance_merchant")
+}
+
+model CouponTemplate {
+  templateId Int @id @default(autoincrement()) @map("template_id")
+  merchantId Int? @map("merchant_id")
+  name String? @db.VarChar(64) @map("name")
+  couponType Int? @default(1) @map("coupon_type")
+  faceValue Decimal? @db.Decimal(10, 2) @map("face_value")
+  minAmount Decimal? @db.Decimal(10, 2) @map("min_amount")
+  totalQty Int? @default(0) @map("total_qty")
+  usedQty Int? @default(0) @map("used_qty")
+  status Int? @default(1) @map("status")
+  @@map("biz_coupon_template")
+}
+
+model Coupon {
+  couponId Int @id @default(autoincrement()) @map("coupon_id")
+  templateId Int? @map("template_id")
+  memberId Int? @map("member_id")
+  couponName String? @db.VarChar(64) @map("coupon_name")
+  faceValue Decimal? @db.Decimal(10, 2) @map("face_value")
+  minAmount Decimal? @db.Decimal(10, 2) @map("min_amount")
+  channelCode String? @db.VarChar(32) @map("channel_code")
+  effectiveFrom DateTime? @map("effective_from")
+  effectiveTo DateTime? @map("effective_to")
+  useStatus Int? @default(0) @map("use_status")
+  member Member? @relation(fields: [memberId], references: [memberId])
+  @@map("biz_coupon")
+}
+
+model Review {
+  reviewId Int @id @default(autoincrement()) @map("review_id")
+  memberId Int? @map("member_id")
+  orderNo String? @db.VarChar(32) @map("order_no")
+  filmId Int? @map("film_id")
+  filmScore Int? @map("film_score")
+  serviceScore Int? @map("service_score")
+  content String? @db.VarChar(500) @map("content")
+  auditStatus Int? @default(0) @map("audit_status")
+  createTime DateTime? @map("create_time")
+  @@map("biz_review")
+}
+
+model ConcessionProduct {
+  productId Int @id @default(autoincrement()) @map("product_id")
+  cinemaId Int? @map("cinema_id")
+  name String? @db.VarChar(64) @map("name")
+  category String? @db.VarChar(32) @map("category")
+  price Decimal? @db.Decimal(10, 2) @map("price")
+  costPrice Decimal? @db.Decimal(10, 2) @map("cost_price")
+  stock Int? @default(0) @map("stock")
+  warnThreshold Int? @default(10) @map("warn_threshold")
+  status Int? @default(1) @map("status")
+  @@map("biz_concession_product")
+}
+
+model ConcessionOrder {
+  coId Int @id @default(autoincrement()) @map("co_id")
+  orderNo String? @db.VarChar(32) @map("order_no")
+  memberId Int? @map("member_id")
+  cinemaId Int? @map("cinema_id")
+  pickupCode String? @db.VarChar(8) @map("pickup_code")
+  totalAmount Decimal? @db.Decimal(10, 2) @map("total_amount")
+  payStatus Int? @default(0) @map("pay_status")
+  pickupStatus Int? @default(0) @map("pickup_status")
+  createTime DateTime? @map("create_time")
+  items ConcessionItem[]
+  @@map("biz_concession_order")
+}
+
+model ConcessionItem {
+  itemId Int @id @default(autoincrement()) @map("item_id")
+  coId Int @map("co_id")
+  productId Int? @map("product_id")
+  productName String? @db.VarChar(64) @map("product_name")
+  quantity Int? @map("quantity")
+  unitPrice Decimal? @db.Decimal(10, 2) @map("unit_price")
+  order ConcessionOrder @relation(fields: [coId], references: [coId])
+  @@map("biz_concession_item")
+}
+
+model Settlement {
+  setlId Int @id @default(autoincrement()) @map("setl_id")
+  cinemaId Int? @map("cinema_id")
+  periodStart DateTime? @db.Date @map("period_start")
+  periodEnd DateTime? @db.Date @map("period_end")
+  boxOffice Decimal? @db.Decimal(14, 2) @map("box_office")
+  specialFund Decimal? @db.Decimal(14, 2) @map("special_fund")
+  taxAmount Decimal? @db.Decimal(14, 2) @map("tax_amount")
+  rateShare Decimal? @db.Decimal(14, 2) @map("rate_share")
+  fixedCost Decimal? @db.Decimal(14, 2) @map("fixed_cost")
+  netAmount Decimal? @db.Decimal(14, 2) @map("net_amount")
+  auditStatus Int? @default(0) @map("audit_status")
+  payStatus Int? @default(0) @map("pay_status")
+  createTime DateTime? @map("create_time")
+  items SettlementItem[]
+  @@map("biz_settlement")
+}
+
+model SettlementItem {
+  itemId Int @id @default(autoincrement()) @map("item_id")
+  setlId Int @map("setl_id")
+  itemName String? @db.VarChar(64) @map("item_name")
+  formula String? @db.VarChar(120) @map("formula")
+  amount Decimal? @db.Decimal(14, 2) @map("amount")
+  settlement Settlement @relation(fields: [setlId], references: [setlId])
+  @@map("biz_settlement_item")
+}
+
+model Channel {
+  channelId Int @id @default(autoincrement()) @map("channel_id")
+  name String? @db.VarChar(64) @map("name")
+  channelType Int? @default(1) @map("channel_type")
+  shareRate Decimal? @db.Decimal(5, 4) @default(0.05) @map("share_rate")
+  balance Decimal? @db.Decimal(12, 2) @default(0) @map("balance")
+  prepaidTickets Int? @default(0) @map("prepaid_tickets")
+  status Int? @default(1) @map("status")
+  @@map("biz_channel")
+}
+
+model Employee {
+  empId Int @id @default(autoincrement()) @map("emp_id")
+  cinemaId Int? @map("cinema_id")
+  name String? @db.VarChar(32) @map("name")
+  phone String? @db.VarChar(20) @map("phone")
+  jobPost Int? @default(1) @map("job_post")
+  baseSalary Decimal? @db.Decimal(10, 2) @map("base_salary")
+  status Int? @default(1) @map("status")
+  @@map("biz_employee")
+}
+
+model Shift {
+  shiftId Int @id @default(autoincrement()) @map("shift_id")
+  empId Int? @map("emp_id")
+  workDate DateTime? @db.Date @map("work_date")
+  shiftType String? @db.VarChar(16) @map("shift_type")
+  startTime String? @db.VarChar(8) @map("start_time")
+  endTime String? @db.VarChar(8) @map("end_time")
+  status Int? @default(1) @map("status")
+  @@map("biz_shift")
+}
+
+model Attendance {
+  attId Int @id @default(autoincrement()) @map("att_id")
+  empId Int? @map("emp_id")
+  workDate DateTime? @db.Date @map("work_date")
+  checkIn String? @db.VarChar(8) @map("check_in")
+  checkOut String? @db.VarChar(8) @map("check_out")
+  lateMinutes Int? @default(0) @map("late_minutes")
+  overtimeHours Decimal? @db.Decimal(5, 2) @default(0) @map("overtime_hours")
+  @@map("biz_attendance")
+}
+
+model WorkOrder {
+  woId Int @id @default(autoincrement()) @map("wo_id")
+  cinemaId Int? @map("cinema_id")
+  orderType Int? @map("order_type")
+  title String? @db.VarChar(64) @map("title")
+  areaDesc String? @db.VarChar(64) @map("area_desc")
+  assigneeId Int? @map("assignee_id")
+  creatorId Int? @map("creator_id")
+  planTime DateTime? @map("plan_time")
+  finishTime DateTime? @map("finish_time")
+  woStatus Int? @default(0) @map("wo_status")
+  score Int? @default(0) @map("score")
+  evidence String? @db.VarChar(500) @map("evidence")
+  createTime DateTime? @map("create_time")
+  @@map("biz_work_order")
+}
+
+model Payroll {
+  payId Int @id @default(autoincrement()) @map("pay_id")
+  empId Int? @map("emp_id")
+  payMonth String? @db.VarChar(7) @map("pay_month")
+  baseSalary Decimal? @db.Decimal(10, 2) @map("base_salary")
+  performBonus Decimal? @db.Decimal(10, 2) @map("perform_bonus")
+  overtimePay Decimal? @db.Decimal(10, 2) @map("overtime_pay")
+  rewardAmount Decimal? @db.Decimal(10, 2) @map("reward_amount")
+  penaltyAmount Decimal? @db.Decimal(10, 2) @map("penalty_amount")
+  socialTax Decimal? @db.Decimal(10, 2) @map("social_tax")
+  netPay Decimal? @db.Decimal(10, 2) @map("net_pay")
+  payStatus Int? @default(0) @map("pay_status")
+  @@map("biz_payroll")
+}
+
+model SysUser {
+  userId Int @id @default(autoincrement()) @map("user_id")
+  username String @db.VarChar(32) @map("username")
+  password String @db.VarChar(64) @map("password")
+  realName String? @db.VarChar(32) @map("real_name")
+  phone String? @db.VarChar(20) @map("phone")
+  userType Int? @default(1) @map("user_type")
+  cinemaId Int? @map("cinema_id")
+  avatar String? @db.VarChar(200) @map("avatar")
+  status Int? @default(1) @map("status")
+  createTime DateTime? @map("create_time")
+  roles SysUserRole[]
+  @@map("sys_user")
+}
+
+model SysRole {
+  roleId Int @id @default(autoincrement()) @map("role_id")
+  roleCode String? @db.VarChar(32) @map("role_code")
+  roleName String? @db.VarChar(32) @map("role_name")
+  dataScope String? @db.VarChar(16) @default("ALL") @map("data_scope")
+  users SysUserRole[]
+  @@map("sys_role")
+}
+
+model SysPermission {
+  permId Int @id @default(autoincrement()) @map("perm_id")
+  permCode String? @db.VarChar(64) @map("perm_code")
+  permName String? @db.VarChar(64) @map("perm_name")
+  module String? @db.VarChar(32) @map("module")
+  @@map("sys_permission")
+}
+
+model SysUserRole {
+  userId Int @map("user_id")
+  roleId Int @map("role_id")
   @@id([userId, roleId])
-  @@map("user_roles")
+  user SysUser @relation(fields: [userId], references: [userId])
+  role SysRole @relation(fields: [roleId], references: [roleId])
+  @@map("sys_user_role")
 }
 
-model RolePermission {
-  roleId       String @map("role_id")
-  permissionId String @map("permission_id")
-
-  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
-
-  @@id([roleId, permissionId])
-  @@map("role_permissions")
+model SysRolePermission {
+  roleId Int @map("role_id")
+  permId Int @map("perm_id")
+  @@id([roleId, permId])
+  @@map("sys_role_permission")
 }
 
-model AuditLog {
-  id         String   @id @default(cuid())
-  tenantId   String   @map("tenant_id")
-  userId     String?  @map("user_id")
-  action     String
-  resource   String
-  resourceId String?  @map("resource_id")
-  detail     Json?
-  ip         String?
-  userAgent  String?  @map("user_agent")
-  createdAt  DateTime @default(now()) @map("created_at")
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user   User?  @relation(fields: [userId], references: [id])
-
-  @@index([tenantId, createdAt])
-  @@index([userId])
-  @@map("audit_logs")
+model SysOperationLog {
+  logId Int @id @default(autoincrement()) @map("log_id")
+  userId Int? @map("user_id")
+  userName String? @db.VarChar(32) @map("user_name")
+  module String? @db.VarChar(32) @map("module")
+  action String? @db.VarChar(64) @map("action")
+  params String? @db.VarChar(500) @map("params")
+  ip String? @db.VarChar(32) @map("ip")
+  result Int? @default(1) @map("result")
+  createTime DateTime? @map("create_time")
+  @@map("sys_operation_log")
 }
 
-// 登录尝试流水：用于 IP 维度限流。
-// 不挂在租户下——匿名撞库往往先试不存在的邮箱，那时还没有租户可归属。
-model LoginAttempt {
-  id        String   @id @default(cuid())
-  ip        String?
-  email     String
-  success   Boolean
-  createdAt DateTime @default(now()) @map("created_at")
-
-  @@index([ip, createdAt])
-  @@index([createdAt])
-  @@map("login_attempts")
+model SysParam {
+  paramId Int @id @default(autoincrement()) @map("param_id")
+  paramKey String? @db.VarChar(64) @map("param_key")
+  paramValue String? @db.VarChar(200) @map("param_value")
+  remark String? @db.VarChar(200) @map("remark")
+  @@map("sys_param")
 }
-
-// 数据字典：把「请假类型」「经费科目」这类选项集中管理，多个表单复用同一份
-model Dictionary {
-  id          String   @id @default(cuid())
-  tenantId    String   @map("tenant_id")
-  code        String
-  name        String
-  description String?
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
-
-  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  items  DictionaryItem[]
-
-  @@unique([tenantId, code])
-  @@map("dictionaries")
-}
-
-model DictionaryItem {
-  id           String  @id @default(cuid())
-  dictionaryId String  @map("dictionary_id")
-  label        String
-  value        String
-  sort         Int     @default(0)
-  enabled      Boolean @default(true)
-
-  dictionary Dictionary @relation(fields: [dictionaryId], references: [id], onDelete: Cascade)
-
-  @@unique([dictionaryId, value])
-  @@index([dictionaryId, sort])
-  @@map("dictionary_items")
-}
-
-// 通知偏好：按类型决定是否发站内信 / 邮件。没有记录时视为全部开启。
-model NotificationPreference {
-  id        String           @id @default(cuid())
-  userId    String           @map("user_id")
-  type      NotificationType
-  inApp     Boolean          @default(true) @map("in_app")
-  email     Boolean          @default(true)
-  updatedAt DateTime         @updatedAt @map("updated_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, type])
-  @@map("notification_preferences")
-}
-
-// 找回密码令牌：只存哈希，单次有效，过期自动失效
-model PasswordResetToken {
-  id        String    @id @default(cuid())
-  tokenHash String    @unique @map("token_hash")
-  userId    String    @map("user_id")
-  expiresAt DateTime  @map("expires_at")
-  usedAt    DateTime? @map("used_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("password_reset_tokens")
-}
-
-// 会话表：令牌以哈希形式存储，支持主动撤销
-model Session {
-  id        String    @id @default(cuid())
-  tokenHash String    @unique @map("token_hash")
-  userId    String    @map("user_id")
-  tenantId  String    @map("tenant_id")
-  expiresAt DateTime  @map("expires_at")
-  revokedAt DateTime? @map("revoked_at")
-  ip        String?
-  userAgent String?   @map("user_agent")
-  createdAt DateTime  @default(now()) @map("created_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([expiresAt])
-  @@map("sessions")
-}
-
-enum FormStatus {
-  DRAFT
-  PUBLISHED
-  ARCHIVED
-}
-
-// 表单定义：schema 为 JSON，渲染器按它生成界面与校验
-model FormDefinition {
-  id          String     @id @default(cuid())
-  tenantId    String     @map("tenant_id")
-  code        String
-  name        String
-  description String?
-  version     Int        @default(1)
-  status      FormStatus @default(DRAFT)
-  schema      Json
-  createdAt   DateTime   @default(now()) @map("created_at")
-  updatedAt   DateTime   @updatedAt @map("updated_at")
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
-  @@unique([tenantId, code])
-  @@index([tenantId, status])
-  @@map("form_definitions")
-}
-
-enum WorkflowStatus {
-  DRAFT
-  PUBLISHED
-  ARCHIVED
-}
-
-enum InstanceStatus {
-  RUNNING
-  APPROVED
-  REJECTED
-  CANCELED
-}
-
-enum TaskStatus {
-  PENDING
-  APPROVED
-  REJECTED
-  CANCELED
-}
-
-// 流程定义：nodes 与 edges 组成有向图，节点类型为 start / approval / end
-model WorkflowDefinition {
-  id          String         @id @default(cuid())
-  tenantId    String         @map("tenant_id")
-  code        String
-  name        String
-  description String?
-  version     Int            @default(1)
-  status      WorkflowStatus @default(DRAFT)
-  schema      Json
-  createdAt   DateTime       @default(now()) @map("created_at")
-  updatedAt   DateTime       @updatedAt @map("updated_at")
-
-  tenant    Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  instances WorkflowInstance[]
-
-  @@unique([tenantId, code])
-  @@map("workflow_definitions")
-}
-
-model WorkflowInstance {
-  id                String         @id @default(cuid())
-  tenantId          String         @map("tenant_id")
-  definitionId      String         @map("definition_id")
-  definitionVersion Int            @map("definition_version")
-  initiatorId       String         @map("initiator_id")
-  formCode          String?        @map("form_code")
-  formData          Json?          @map("form_data")
-  /// 发起时的流程定义快照：定义后来被改过，也能还原当时的节点与模式
-  schemaSnapshot    Json?          @map("schema_snapshot")
-  status            InstanceStatus @default(RUNNING)
-  currentNodeId     String?        @map("current_node_id")
-  startedAt         DateTime       @default(now()) @map("started_at")
-  endedAt           DateTime?      @map("ended_at")
-
-  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  definition WorkflowDefinition @relation(fields: [definitionId], references: [id])
-  initiator  User               @relation("Initiator", fields: [initiatorId], references: [id])
-  tasks         WorkflowTask[]
-  logs          WorkflowLog[]
-  notifications Notification[]
-
-  @@index([tenantId, status])
-  @@index([initiatorId])
-  @@map("workflow_instances")
-}
-
-model WorkflowTask {
-  id          String     @id @default(cuid())
-  tenantId    String     @map("tenant_id")
-  instanceId  String     @map("instance_id")
-  nodeId      String     @map("node_id")
-  nodeName    String     @map("node_name")
-  assigneeId  String     @map("assignee_id")
-  status      TaskStatus @default(PENDING)
-  comment     String?
-  createdAt   DateTime   @default(now()) @map("created_at")
-  completedAt DateTime?  @map("completed_at")
-  /// 最近一次催办时间：避免同一待办被反复打扰
-  remindedAt  DateTime?  @map("reminded_at")
-
-  instance WorkflowInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
-  assignee User             @relation(fields: [assigneeId], references: [id])
-
-  @@index([tenantId, status, createdAt])
-  @@index([tenantId, assigneeId, status])
-  @@index([instanceId])
-  @@map("workflow_tasks")
-}
-
-model WorkflowLog {
-  id         String   @id @default(cuid())
-  instanceId String   @map("instance_id")
-  nodeId     String?  @map("node_id")
-  nodeName   String?  @map("node_name")
-  action     String
-  actorId    String?  @map("actor_id")
-  comment    String?
-  createdAt  DateTime @default(now()) @map("created_at")
-
-  instance WorkflowInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
-  actor    User?            @relation(fields: [actorId], references: [id])
-
-  @@index([instanceId, createdAt])
-  @@map("workflow_logs")
-}
-
-enum ServiceStatus {
-  ACTIVE
-  INACTIVE
-}
-
-// 事项：把一张表单与一条流程绑定成人可以直接办理的业务
-model ServiceItem {
-  id           String        @id @default(cuid())
-  tenantId     String        @map("tenant_id")
-  code         String
-  name         String
-  description  String?
-  category     String?
-  formCode     String        @map("form_code")
-  workflowCode String        @map("workflow_code")
-  sort         Int           @default(0)
-  status       ServiceStatus @default(ACTIVE)
-  createdAt    DateTime      @default(now()) @map("created_at")
-  updatedAt    DateTime      @updatedAt @map("updated_at")
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
-  @@unique([tenantId, code])
-  @@index([tenantId, status, sort])
-  @@map("service_items")
-}
-
-// 知识库文档：制度、办法、常见问题的原文
-model KnowledgeDocument {
-  id        String   @id @default(cuid())
-  tenantId  String   @map("tenant_id")
-  title     String
-  category  String?
-  content   String
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
-
-  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  chunks KnowledgeChunk[]
-
-  @@index([tenantId])
-  @@map("knowledge_documents")
-}
-
-// 文档切片：检索的最小单位
-model KnowledgeChunk {
-  id         String @id @default(cuid())
-  tenantId   String @map("tenant_id")
-  documentId String @map("document_id")
-  seq        Int
-  content    String
-
-  document KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
-
-  @@index([tenantId])
-  @@index([documentId])
-  @@map("knowledge_chunks")
-}
-
-// 站内通知：待办分派、流程办结、被驳回
-enum NotificationType {
-  TASK_ASSIGNED
-  INSTANCE_FINISHED
-  INSTANCE_REJECTED
-}
-
-model Notification {
-  id        String           @id @default(cuid())
-  tenantId  String           @map("tenant_id")
-  userId    String           @map("user_id")
-  type      NotificationType
-  title     String
-  body      String?
-  link      String?
-  readAt    DateTime?        @map("read_at")
-  createdAt DateTime         @default(now()) @map("created_at")
-
-  // 关联到具体流程实例：实例被删除时通知一并清理，避免留下点不开的死链
-  instanceId String? @map("instance_id")
-
-  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  instance WorkflowInstance? @relation(fields: [instanceId], references: [id], onDelete: Cascade)
-
-  @@index([tenantId, userId, readAt])
-  @@index([instanceId])
-  @@map("notifications")
-}
-
-// 附件：表单中的文件字段与后续业务附件统一存放
-model Attachment {
-  id         String   @id @default(cuid())
-  tenantId   String   @map("tenant_id")
-  uploaderId String   @map("uploader_id")
-  filename   String
-  mimeType   String   @map("mime_type")
-  size       Int
-  storageKey String   @unique @map("storage_key")
-  createdAt  DateTime @default(now()) @map("created_at")
-
-  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  uploader User   @relation(fields: [uploaderId], references: [id])
-
-  @@index([tenantId, createdAt])
-  @@map("attachments")
-}
-
