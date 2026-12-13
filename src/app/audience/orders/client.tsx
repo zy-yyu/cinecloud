@@ -8,6 +8,7 @@ import { Badge, Empty, ErrorBox, Loading, Toast } from "@/components/ui";
 
 type OrderRow = {
   order: { orderNo: string; orderStatus: number; payableAmount: number; createTime: string };
+  pendingRefund: boolean;
   filmTitle: string;
   poster: string;
   startTime: string;

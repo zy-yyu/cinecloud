@@ -24,14 +24,20 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ refundId: 
     if (payload.userType !== 9 && order.cinemaId !== payload.cinemaId) throw forbidden("只能处理本影城的退票");
 
     if (!pass) {
-      await prisma.refund.update({ where: { refundId: refund.refundId }, data: { auditStatus: 2 } });
+      await prisma.refund.update({
+        where: { refundId: refund.refundId },
+        data: { auditStatus: 2, auditUserId: payload.userId, auditTime: new Date() },
+      });
       return ok({ status: "已驳回" });
     }
 
     const seatIds = order.items.map((item) => item.seatId).filter((id): id is number => id !== null);
 
     await prisma.$transaction(async (tx) => {
-      await tx.refund.update({ where: { refundId: refund.refundId }, data: { auditStatus: 1 } });
+      await tx.refund.update({
+        where: { refundId: refund.refundId },
+        data: { auditStatus: 1, auditUserId: payload.userId, auditTime: new Date() },
+      });
       await tx.ticket.updateMany({ where: { orderNo: order.orderNo }, data: { ticketStatus: 2 } });
       await tx.$executeRaw`
         UPDATE biz_screening_seat

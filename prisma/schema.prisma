@@ -252,6 +252,8 @@ model Refund {
   refundAmount Decimal? @db.Decimal(10, 2) @map("refund_amount")
   applyReason String? @db.VarChar(200) @map("apply_reason")
   auditStatus Int? @default(0) @map("audit_status")
+  auditUserId Int? @map("audit_user_id")
+  auditTime DateTime? @map("audit_time")
   applyTime DateTime? @default(now()) @map("apply_time")
   order TicketOrder @relation(fields: [orderId], references: [orderId])
   @@map("biz_refund")

@@ -118,6 +118,15 @@ export async function GET(req: NextRequest) {
       include: { screening: { include: { film: true } } },
     });
 
+    const pendingRefunds = new Set(
+      (
+        await prisma.refund.findMany({
+          where: { auditStatus: 0, orderId: { in: list.map((row) => row.orderId) } },
+          select: { orderId: true },
+        })
+      ).map((row) => row.orderId),
+    );
+
     return ok(
       list.map((order) => ({
         order: {
@@ -128,6 +137,7 @@ export async function GET(req: NextRequest) {
           createTime: order.createTime,
           lockExpireTime: order.lockExpireTime,
         },
+        pendingRefund: pendingRefunds.has(order.orderId),
         filmTitle: order.screening?.film.title ?? "",
         poster: order.screening?.film.poster ?? "",
         startTime: order.screening?.startTime ?? null,
