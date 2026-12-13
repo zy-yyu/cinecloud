@@ -31,6 +31,7 @@ export default function CheckoutPage() {
   const [couponId, setCouponId] = useState<number | undefined>(undefined);
   const [usePoints, setUsePoints] = useState(false);
   const [channel, setChannel] = useState("WECHAT");
+  const [orderNo, setOrderNo] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,14 +73,21 @@ export default function CheckoutPage() {
     setPaying(true);
     setError(null);
     try {
-      const created = await api<{ orderNo: string; payableAmount: number }>("/api/orders", {
-        method: "POST",
-        body: JSON.stringify({ screeningId, seatIds, couponId, usePoints }),
-      });
-      await api(`/api/orders/${created.orderNo}/pay`, { method: "POST", body: JSON.stringify({ payChannel: channel }) });
-      router.push(`/audience/tickets/${created.orderNo}`);
+      // 订单只创建一次：支付失败（例如余额不足）后换支付方式只重试支付，不会重复下单
+      let current = orderNo;
+      if (!current) {
+        const created = await api<{ orderNo: string }>("/api/orders", {
+          method: "POST",
+          body: JSON.stringify({ screeningId, seatIds, couponId, usePoints }),
+        });
+        current = created.orderNo;
+        setOrderNo(current);
+      }
+      await api(`/api/orders/${current}/pay`, { method: "POST", body: JSON.stringify({ payChannel: channel }) });
+      router.push(`/audience/tickets/${current}`);
     } catch (err) {
-      setToast(err instanceof Error ? err.message : "支付失败");
+      const message = err instanceof Error ? err.message : "支付失败";
+      setToast(message.includes("余额") ? `${message}，可切换到微信或支付宝再试` : message);
     } finally {
       setPaying(false);
     }
@@ -156,6 +164,7 @@ export default function CheckoutPage() {
 
             <Card className="space-y-2">
               <p className="text-sm font-semibold">支付方式</p>
+              {orderNo ? <p className="text-xs text-muted">订单已创建：{orderNo}，换支付方式后可直接重试</p> : null}
               <div className="flex gap-2">
                 {[
                   { value: "WECHAT", label: "微信" },

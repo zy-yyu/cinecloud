@@ -60,6 +60,10 @@ pnpm exec tsx scripts/sweep-locks.ts    # 释放过期锁座（可挂定时任�
 pnpm exec tsx scripts/verify-sweep.ts   # 自检：过期锁是否被释放
 ```
 
+## 文档
+
+- [业务规则实现](docs/01-业务规则实现.md) · [接口清单](docs/02-接口清单.md) · [验收对照](docs/03-验收对照.md) · [本地运行](docs/04-本地运行.md) · [运营手册](docs/05-运营手册.md)
+
 ## 目录
 
 ```text
