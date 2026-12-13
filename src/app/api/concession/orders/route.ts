@@ -94,6 +94,7 @@ export async function GET(req: NextRequest) {
         pickupCode: order.pickupCode,
         totalAmount: Number(order.totalAmount ?? 0),
         pickupStatus: order.pickupStatus,
+        payStatus: order.payStatus,
         createTime: order.createTime,
         items: order.items.map((item) => ({ productName: item.productName, quantity: item.quantity, unitPrice: Number(item.unitPrice ?? 0) })),
       })),

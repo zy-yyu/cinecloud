@@ -149,6 +149,13 @@ async function main() {
     hint: "biz_stock_log 最新 stock_after ≠ biz_concession_product.stock",
   });
 
+  // 17. 已过期的卖品订单必须已退款
+  checks.push({
+    name: "已过期卖品订单未退款",
+    count: await prisma.concessionOrder.count({ where: { pickupStatus: 2, payStatus: { not: 2 } } }),
+    hint: "pickup_status=2 但 pay_status≠2",
+  });
+
   let failed = 0;
   for (const check of checks) {
     if (check.count === 0) {
