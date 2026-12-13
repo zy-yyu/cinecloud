@@ -67,3 +67,38 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* 键盘可达性：所有可交互元素给统一的焦点环 */
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* 尊重系统「减少动态效果」设置 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 数字滚动与卡片浮起的统一节奏 */
+.stat-rise {
+  animation: stat-rise 0.35s ease-out both;
+}
+
+@keyframes stat-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

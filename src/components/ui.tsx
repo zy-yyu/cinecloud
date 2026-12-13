@@ -18,7 +18,7 @@ export function SectionTitle({ children, extra }: { children: ReactNode; extra?:
 export function Stat({ label, value, hint, tone = "default" }: { label: string; value: ReactNode; hint?: string; tone?: "default" | "brand" | "warn" }) {
   const toneClass = tone === "brand" ? "text-brand" : tone === "warn" ? "text-amber-600" : "text-foreground";
   return (
-    <div className="rounded-2xl border border-line bg-white p-4">
+    <div className="stat-rise rounded-2xl border border-line bg-white p-4">
       <p className="text-xs text-muted">{label}</p>
       <p className={`mt-1 font-mono text-2xl font-semibold ${toneClass}`}>{value}</p>
       {hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}
@@ -79,11 +79,22 @@ export function Empty({ title, hint }: { title: string; hint?: string }) {
   );
 }
 
-export function Loading({ text = "加载中…" }: { text?: string }) {
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <div className={`animate-pulse rounded-xl bg-line/70 ${className}`} />;
+}
+
+export function Loading({ text = "加载中…", rows = 3 }: { text?: string; rows?: number }) {
   return (
-    <div className="flex items-center gap-2 rounded-2xl border border-line bg-white px-4 py-6 text-sm text-muted">
-      <span className="size-3 animate-pulse rounded-full bg-brand" />
-      {text}
+    <div className="space-y-2" aria-busy="true" aria-label={text}>
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} className="flex items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3">
+          <Skeleton className="size-9 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-3 w-1/3" />
+            <Skeleton className="h-3 w-2/3" />
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

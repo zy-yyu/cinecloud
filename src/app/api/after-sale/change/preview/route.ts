@@ -10,7 +10,7 @@ import { seatPrice } from "@/lib/rules/pricing";
 /** GET /api/after-sale/change/preview?orderNo=&targetScreeningId= */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    const payload = requireRole(req, 1);
+    const payload = await requireRole(req, 1);
     const orderNo = req.nextUrl.searchParams.get("orderNo") ?? "";
     const targetScreeningId = queryInt(req, "targetScreeningId");
     if (!targetScreeningId) throw badRequest("请选择目标场次");

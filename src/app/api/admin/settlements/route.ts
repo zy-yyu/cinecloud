@@ -7,7 +7,7 @@ import { queryInt } from "@/lib/api/http";
 /** GET /api/admin/settlements?cinemaId= */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    requireRole(req, 9);
+    await requireRole(req, 9);
     const cinemaId = queryInt(req, "cinemaId");
     const list = await prisma.settlement.findMany({
       where: cinemaId ? { cinemaId } : {},

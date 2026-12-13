@@ -7,7 +7,7 @@ import { readJson } from "@/lib/api/http";
 /** POST /api/admin/cinemas/{cinemaId}/audit —— 审核影城 */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ cinemaId: string }> }) {
   return withApi(async () => {
-    requireRole(req, 9);
+    await requireRole(req, 9);
     const { cinemaId } = await ctx.params;
     const body = await readJson<{ pass?: boolean; remark?: string }>(req);
 

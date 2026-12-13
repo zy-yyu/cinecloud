@@ -8,7 +8,7 @@ import { quoteRefund } from "@/lib/rules/after-sale";
 /** GET /api/after-sale/refund/preview?orderNo= —— 退票试算 */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    const payload = requireRole(req, 1);
+    const payload = await requireRole(req, 1);
     const orderNo = req.nextUrl.searchParams.get("orderNo") ?? "";
     const member = await memberOf(payload);
 

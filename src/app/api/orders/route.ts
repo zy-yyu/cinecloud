@@ -12,7 +12,7 @@ const ORDER_TTL_MINUTES = 15;
 /** POST /api/orders —— 下单（占用已锁座位，15 分钟内有效） */
 export async function POST(req: NextRequest) {
   return withApi(async () => {
-    const payload = requireRole(req, 1);
+    const payload = await requireRole(req, 1);
     const body = await readJson<{ screeningId?: number; seatIds?: number[]; couponId?: number; usePoints?: boolean }>(req);
     const screeningId = Number(body.screeningId);
     const seatIds = (body.seatIds ?? []).map(Number);
@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
 /** GET /api/orders?status= —— 我的订单 */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    const payload = requireRole(req, 1);
+    const payload = await requireRole(req, 1);
     const member = await memberOf(payload);
     const status = queryInt(req, "status");
 

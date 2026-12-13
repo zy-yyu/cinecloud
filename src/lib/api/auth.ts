@@ -14,14 +14,34 @@ export type TokenPayload = {
   exp: number;
 };
 
-const SECRET = process.env.AUTH_SECRET ?? "cinecloud-dev-secret";
+const DEV_SECRET = "cinecloud-dev-secret";
 const TTL_SECONDS = 8 * 60 * 60;
 
-/** 退出登录后即刻失效：内存吊销表（本地单进程部署足够） */
-const revoked = new Set<string>();
+let cachedSecret: string | null = null;
+
+/**
+ * 密钥按需读取：生产环境缺少配置时在第一次签发令牌时报错，
+ * 而不是在模块加载时抛出（避免构建期因为没配环境变量而失败）。
+ */
+function secret(): string {
+  if (cachedSecret) return cachedSecret;
+  const value = process.env.AUTH_SECRET?.trim();
+  if (!value) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("缺少 AUTH_SECRET：生产环境必须配置随机密钥（见 .env.example）");
+    }
+    cachedSecret = DEV_SECRET;
+    return cachedSecret;
+  }
+  cachedSecret = value;
+  return cachedSecret;
+}
+
+/** 退出登录写入操作日志，令牌校验时查一次（请求之间不共享内存） */
+const REVOKE_ACTION = "登出令牌";
 
 function sign(content: string): string {
-  return createHmac("sha256", SECRET).update(content).digest("base64url");
+  return createHmac("sha256", secret()).update(content).digest("base64url");
 }
 
 export function issueToken(input: { userId: number; userType: UserType; cinemaId: number | null }): string {
@@ -49,28 +69,40 @@ export function parseToken(token: string | null | undefined): TokenPayload | nul
   try {
     const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf-8")) as TokenPayload;
     if (payload.exp * 1000 < Date.now()) return null;
-    if (revoked.has(payload.jti)) return null;
     return payload;
   } catch {
     return null;
   }
 }
 
-export function revokeToken(token: string | null | undefined): void {
+/** 令牌吊销：写一条“登出令牌”日志，校验时查到即视为失效 */
+export async function revokeToken(token: string | null | undefined): Promise<void> {
   const payload = parseToken(token);
-  if (payload) revoked.add(payload.jti);
+  if (!payload) return;
+  const exists = await prisma.sysOperationLog.findFirst({ where: { action: REVOKE_ACTION, params: payload.jti } });
+  if (exists) return;
+  await prisma.sysOperationLog.create({
+    data: { userId: payload.userId, module: "auth", action: REVOKE_ACTION, params: payload.jti, result: 1 },
+  });
+}
+
+/** 令牌是否已被吊销 */
+export async function isRevoked(jti: string): Promise<boolean> {
+  const row = await prisma.sysOperationLog.findFirst({ where: { action: REVOKE_ACTION, params: jti }, select: { logId: true } });
+  return Boolean(row);
 }
 
 /** 从请求头取令牌；缺失或无效都按 401 处理 */
-export function requireToken(req: NextRequest): TokenPayload {
+export async function requireToken(req: NextRequest): Promise<TokenPayload> {
   const payload = parseToken(req.headers.get("X-Token"));
   if (!payload) throw unauthorized();
+  if (await isRevoked(payload.jti)) throw unauthorized();
   return payload;
 }
 
 /** 限定角色；管理员（9）默认拥有运营端的读权限 */
-export function requireRole(req: NextRequest, ...allowed: UserType[]): TokenPayload {
-  const payload = requireToken(req);
+export async function requireRole(req: NextRequest, ...allowed: UserType[]): Promise<TokenPayload> {
+  const payload = await requireToken(req);
   if (!allowed.includes(payload.userType)) throw forbidden();
   return payload;
 }
@@ -78,7 +110,7 @@ export function requireRole(req: NextRequest, ...allowed: UserType[]): TokenPayl
 /**
  * 观众端与员工端以令牌里的用户 ID 为准，禁止信任前端传入的 userId。
  */
-export function tokenOf(req: NextRequest): TokenPayload {
+export function tokenOf(req: NextRequest): Promise<TokenPayload> {
   return requireToken(req);
 }
 

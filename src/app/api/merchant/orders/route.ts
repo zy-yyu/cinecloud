@@ -7,7 +7,7 @@ import { queryInt } from "@/lib/api/http";
 /** GET /api/merchant/orders?cinemaId=&status= */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    requireRole(req, 2, 9);
+    await requireRole(req, 2, 9);
     const cinemaId = queryInt(req, "cinemaId");
     if (!cinemaId) throw badRequest("cinemaId 不能为空");
     const status = queryInt(req, "status");

@@ -7,7 +7,7 @@ import { queryInt } from "@/lib/api/http";
 /** GET /api/admin/analytics?days=7 —— 统计口径：已支付未退款 */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    requireRole(req, 9);
+    await requireRole(req, 9);
     const days = Math.min(90, Math.max(1, queryInt(req, "days") ?? 7));
     const since = new Date();
     since.setDate(since.getDate() - days + 1);

@@ -9,7 +9,7 @@ import { exchangeValue } from "@/lib/rules/pricing";
 /** POST /api/member/points/exchange —— 100 积分抵 1 元，单次上限 20 元 */
 export async function POST(req: NextRequest) {
   return withApi(async () => {
-    const payload = requireRole(req, 1);
+    const payload = await requireRole(req, 1);
     const body = await readJson<{ points?: number }>(req);
     const member = await memberOf(payload);
 

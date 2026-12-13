@@ -6,7 +6,7 @@ import { withApi, ok } from "@/lib/api/result";
 /** GET /api/admin/system/roles */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    requireRole(req, 9);
+    await requireRole(req, 9);
     const roles = await prisma.sysRole.findMany({ orderBy: { roleId: "asc" } });
     return ok(roles.map((role) => ({ roleCode: role.roleCode, roleName: role.roleName, dataScope: role.dataScope })));
   });

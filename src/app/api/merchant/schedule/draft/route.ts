@@ -7,7 +7,7 @@ import { queryInt } from "@/lib/api/http";
 /** GET /api/merchant/schedule/draft —— 按影厅与影片热度生成排片草案（不落库） */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    requireRole(req, 2, 9);
+    await requireRole(req, 2, 9);
     const cinemaId = queryInt(req, "cinemaId");
     if (!cinemaId) throw badRequest("cinemaId 不能为空");
 

@@ -6,7 +6,7 @@ import { withApi, ok } from "@/lib/api/result";
 /** GET /api/admin/coupons —— 券码核销情况 */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    requireRole(req, 9);
+    await requireRole(req, 9);
     const coupons = await prisma.coupon.findMany({ orderBy: { couponId: "desc" }, take: 200 });
     const members = await prisma.member.findMany();
     const nameOf = new Map(members.map((member) => [member.memberId, member.nickname]));

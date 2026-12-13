@@ -6,7 +6,7 @@ import { withApi, ok } from "@/lib/api/result";
 /** GET /api/admin/overview —— 平台首页概览 */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    requireRole(req, 9);
+    await requireRole(req, 9);
     const [cinemaCount, pendingCinemas, memberCount, orderCount, orders, settlements] = await Promise.all([
       prisma.cinema.count({ where: { auditStatus: 1 } }),
       prisma.cinema.findMany({ where: { auditStatus: 0 }, orderBy: { cinemaId: "asc" } }),

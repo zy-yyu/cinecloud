@@ -7,7 +7,7 @@ import { readJson } from "@/lib/api/http";
 /** POST /api/staff/work-orders/{woId}/review —— 待审核 → 已闭环；驳回退回处理中 */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ woId: string }> }) {
   return withApi(async () => {
-    requireRole(req, 2, 9);
+    await requireRole(req, 2, 9);
     const { woId } = await ctx.params;
     const body = await readJson<{ pass?: boolean }>(req);
     const target = body.pass ? 4 : 1;

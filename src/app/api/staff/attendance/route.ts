@@ -7,7 +7,7 @@ import { queryInt } from "@/lib/api/http";
 /** GET /api/staff/attendance?empId= */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    requireRole(req, 3, 2, 9);
+    await requireRole(req, 3, 2, 9);
     const empId = queryInt(req, "empId");
     if (!empId) throw notFound("缺少员工编号");
     const list = await prisma.attendance.findMany({ where: { empId }, orderBy: { workDate: "desc" } });

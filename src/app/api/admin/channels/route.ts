@@ -6,7 +6,7 @@ import { withApi, ok } from "@/lib/api/result";
 /** GET /api/admin/channels */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    requireRole(req, 9);
+    await requireRole(req, 9);
     const list = await prisma.channel.findMany({ orderBy: { channelId: "asc" } });
     return ok(list.map((channel) => ({ name: channel.name, channelType: channel.channelType, shareRate: Number(channel.shareRate ?? 0), balance: Number(channel.balance ?? 0), prepaidTickets: channel.prepaidTickets })));
   });

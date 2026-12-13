@@ -6,7 +6,7 @@ import { withApi, ok, notFound } from "@/lib/api/result";
 /** GET /api/staff/me —— 员工账号按手机号关联员工档案 */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    const payload = requireRole(req, 3, 2, 9);
+    const payload = await requireRole(req, 3, 2, 9);
     const user = await prisma.sysUser.findUnique({ where: { userId: payload.userId } });
 
     const employee =

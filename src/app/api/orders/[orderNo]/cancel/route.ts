@@ -7,7 +7,7 @@ import { memberOf } from "@/lib/api/member";
 /** POST /api/orders/{orderNo}/cancel —— 未支付订单取消并释放座位 */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ orderNo: string }> }) {
   return withApi(async () => {
-    const payload = requireRole(req, 1);
+    const payload = await requireRole(req, 1);
     const { orderNo } = await ctx.params;
     const member = await memberOf(payload);
 

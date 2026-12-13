@@ -1,4 +1,5 @@
 // 验收用例自动化：覆盖 06_ACCEPTANCE.md 中可由接口验证的部分
+// 注意：用例会消耗演示数据（审核、工单、排片），请先在干净数据上运行：pnpm db:seed && node scripts/acceptance.mjs
 // 用法：node scripts/acceptance.mjs [baseUrl]
 const BASE = process.argv[2] ?? "http://127.0.0.1:3210";
 

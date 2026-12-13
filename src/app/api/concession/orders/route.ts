@@ -9,7 +9,7 @@ import { pickupCode } from "@/lib/rules/ticket";
 /** POST /api/concession/orders —— 条件扣减库存，生成取货码 */
 export async function POST(req: NextRequest) {
   return withApi(async () => {
-    const payload = requireRole(req, 1);
+    const payload = await requireRole(req, 1);
     const body = await readJson<{ cinemaId?: number; items?: { productId: number; quantity: number }[] }>(req);
     const cinemaId = Number(body.cinemaId);
     const items = (body.items ?? []).filter((item) => item.productId && item.quantity > 0);
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
 /** GET /api/concession/orders —— 我的卖品订单 */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    const payload = requireRole(req, 1);
+    const payload = await requireRole(req, 1);
     const member = await memberOf(payload);
     const list = await prisma.concessionOrder.findMany({
       where: { memberId: member.memberId },

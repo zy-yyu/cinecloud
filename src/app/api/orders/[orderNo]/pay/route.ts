@@ -10,7 +10,7 @@ import { earnedPoints } from "@/lib/rules/pricing";
 /** POST /api/orders/{orderNo}/pay —— 模拟支付成功，同事务出票 */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ orderNo: string }> }) {
   return withApi(async () => {
-    const payload = requireRole(req, 1);
+    const payload = await requireRole(req, 1);
     const { orderNo } = await ctx.params;
     const body = await readJson<{ payChannel?: string }>(req);
     const member = await memberOf(payload);

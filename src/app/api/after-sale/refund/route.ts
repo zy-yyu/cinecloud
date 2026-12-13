@@ -9,7 +9,7 @@ import { quoteRefund, serialNo } from "@/lib/rules/after-sale";
 /** POST /api/after-sale/refund —— 生成退票单、作废电子票、释放座位 */
 export async function POST(req: NextRequest) {
   return withApi(async () => {
-    const payload = requireRole(req, 1);
+    const payload = await requireRole(req, 1);
     const body = await readJson<{ orderNo?: string; reason?: string }>(req);
     const member = await memberOf(payload);
 

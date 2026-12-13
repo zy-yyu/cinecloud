@@ -10,7 +10,7 @@ import { md5Check, orderNo as makeOrderNo, qrUuid, ticketNoOf, validWindow } fro
 /** POST /api/after-sale/change —— 原票作废、释放原座位、生成新订单与新票 */
 export async function POST(req: NextRequest) {
   return withApi(async () => {
-    const payload = requireRole(req, 1);
+    const payload = await requireRole(req, 1);
     const body = await readJson<{ orderNo?: string; targetScreeningId?: number; seatIds?: number[]; reason?: string }>(req);
     const member = await memberOf(payload);
 

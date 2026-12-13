@@ -8,7 +8,7 @@ import { qrContent } from "@/lib/rules/ticket";
 /** GET /api/orders/{orderNo} —— 订单详情（含票） */
 export async function GET(req: NextRequest, ctx: { params: Promise<{ orderNo: string }> }) {
   return withApi(async () => {
-    const payload = requireRole(req, 1);
+    const payload = await requireRole(req, 1);
     const { orderNo } = await ctx.params;
     const member = await memberOf(payload);
 

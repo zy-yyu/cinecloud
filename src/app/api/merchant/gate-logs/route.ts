@@ -6,7 +6,7 @@ import { withApi, ok } from "@/lib/api/result";
 /** GET /api/merchant/gate-logs —— 核验审计 */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    requireRole(req, 2, 9);
+    await requireRole(req, 2, 9);
     const logs = await prisma.gateLog.findMany({ orderBy: { verifyTime: "desc" }, take: 100 });
     const devices = await prisma.gateDevice.findMany();
     const deviceOf = new Map(devices.map((device) => [device.gateId, device.deviceSn]));

@@ -20,7 +20,7 @@ model Cinema {
   contactPhone String? @db.VarChar(20) @map("contact_phone")
   auditStatus Int? @default(0) @map("audit_status")
   status Int? @default(1) @map("status")
-  createTime DateTime? @map("create_time")
+  createTime DateTime? @default(now()) @map("create_time")
   halls CinemaHall[]
   screenings Screening[]
   orders TicketOrder[]
@@ -94,7 +94,7 @@ model Screening {
   totalSeat Int? @default(0) @map("total_seat")
   soldCount Int? @default(0) @map("sold_count")
   status Int? @default(1) @map("status")
-  createTime DateTime? @map("create_time")
+  createTime DateTime? @default(now()) @map("create_time")
   film Film @relation(fields: [filmId], references: [filmId])
   hall CinemaHall @relation(fields: [hallId], references: [hallId])
   cinema Cinema @relation(fields: [cinemaId], references: [cinemaId])
@@ -133,7 +133,7 @@ model SchedulePlan {
   planDate DateTime @db.Date @map("plan_date")
   algorithm String? @db.VarChar(32) @map("algorithm")
   confirmStatus Int? @default(0) @map("confirm_status")
-  createTime DateTime? @map("create_time")
+  createTime DateTime? @default(now()) @map("create_time")
   @@map("biz_schedule_plan")
 }
 
@@ -166,7 +166,7 @@ model TicketOrder {
   payStatus Int? @default(0) @map("pay_status")
   orderStatus Int? @default(0) @map("order_status")
   lockExpireTime DateTime? @map("lock_expire_time")
-  createTime DateTime? @map("create_time")
+  createTime DateTime? @default(now()) @map("create_time")
   payTime DateTime? @map("pay_time")
   member Member? @relation(fields: [memberId], references: [memberId])
   screening Screening? @relation(fields: [screeningId], references: [screeningId])
@@ -213,7 +213,7 @@ model Ticket {
   validTo DateTime? @map("valid_to")
   ticketStatus Int? @default(0) @map("ticket_status")
   checkedAt DateTime? @map("checked_at")
-  createTime DateTime? @map("create_time")
+  createTime DateTime? @default(now()) @map("create_time")
   order TicketOrder @relation(fields: [orderId], references: [orderId])
   @@map("biz_ticket")
 }
@@ -237,7 +237,7 @@ model GateLog {
   ticketNo String? @db.VarChar(40) @map("ticket_no")
   verifyResult Int? @default(0) @map("verify_result")
   failReason String? @db.VarChar(100) @map("fail_reason")
-  verifyTime DateTime? @map("verify_time")
+  verifyTime DateTime? @default(now()) @map("verify_time")
   @@map("biz_gate_log")
 }
 
@@ -252,7 +252,7 @@ model Refund {
   refundAmount Decimal? @db.Decimal(10, 2) @map("refund_amount")
   applyReason String? @db.VarChar(200) @map("apply_reason")
   auditStatus Int? @default(0) @map("audit_status")
-  applyTime DateTime? @map("apply_time")
+  applyTime DateTime? @default(now()) @map("apply_time")
   order TicketOrder @relation(fields: [orderId], references: [orderId])
   @@map("biz_refund")
 }
@@ -267,7 +267,7 @@ model ChangeOrder {
   priceDiff Decimal? @db.Decimal(10, 2) @map("price_diff")
   payAmount Decimal? @db.Decimal(10, 2) @map("pay_amount")
   changeStatus Int? @default(0) @map("change_status")
-  applyTime DateTime? @map("apply_time")
+  applyTime DateTime? @default(now()) @map("apply_time")
   order TicketOrder @relation(fields: [orderId], references: [orderId])
   @@map("biz_change")
 }
@@ -291,7 +291,7 @@ model Member {
   points Int? @default(0) @map("points")
   balance Decimal? @db.Decimal(10, 2) @default(0) @map("balance")
   totalSpend Decimal? @db.Decimal(10, 2) @default(0) @map("total_spend")
-  registerTime DateTime? @map("register_time")
+  registerTime DateTime? @default(now()) @map("register_time")
   status Int? @default(1) @map("status")
   level MemberLevel? @relation(fields: [levelId], references: [levelId])
   orders TicketOrder[]
@@ -306,7 +306,7 @@ model PointLog {
   points Int? @map("points")
   bizNo String? @db.VarChar(40) @map("biz_no")
   remark String? @db.VarChar(100) @map("remark")
-  createTime DateTime? @map("create_time")
+  createTime DateTime? @default(now()) @map("create_time")
   @@map("biz_point_log")
 }
 
@@ -358,7 +358,7 @@ model Review {
   serviceScore Int? @map("service_score")
   content String? @db.VarChar(500) @map("content")
   auditStatus Int? @default(0) @map("audit_status")
-  createTime DateTime? @map("create_time")
+  createTime DateTime? @default(now()) @map("create_time")
   @@map("biz_review")
 }
 
@@ -384,7 +384,7 @@ model ConcessionOrder {
   totalAmount Decimal? @db.Decimal(10, 2) @map("total_amount")
   payStatus Int? @default(0) @map("pay_status")
   pickupStatus Int? @default(0) @map("pickup_status")
-  createTime DateTime? @map("create_time")
+  createTime DateTime? @default(now()) @map("create_time")
   items ConcessionItem[]
   @@map("biz_concession_order")
 }
@@ -413,7 +413,7 @@ model Settlement {
   netAmount Decimal? @db.Decimal(14, 2) @map("net_amount")
   auditStatus Int? @default(0) @map("audit_status")
   payStatus Int? @default(0) @map("pay_status")
-  createTime DateTime? @map("create_time")
+  createTime DateTime? @default(now()) @map("create_time")
   items SettlementItem[]
   @@map("biz_settlement")
 }
@@ -485,7 +485,7 @@ model WorkOrder {
   woStatus Int? @default(0) @map("wo_status")
   score Int? @default(0) @map("score")
   evidence String? @db.VarChar(500) @map("evidence")
-  createTime DateTime? @map("create_time")
+  createTime DateTime? @default(now()) @map("create_time")
   @@map("biz_work_order")
 }
 
@@ -514,7 +514,7 @@ model SysUser {
   cinemaId Int? @map("cinema_id")
   avatar String? @db.VarChar(200) @map("avatar")
   status Int? @default(1) @map("status")
-  createTime DateTime? @map("create_time")
+  createTime DateTime? @default(now()) @map("create_time")
   roles SysUserRole[]
   @@map("sys_user")
 }
@@ -561,7 +561,7 @@ model SysOperationLog {
   params String? @db.VarChar(500) @map("params")
   ip String? @db.VarChar(32) @map("ip")
   result Int? @default(1) @map("result")
-  createTime DateTime? @map("create_time")
+  createTime DateTime? @default(now()) @map("create_time")
   @@map("sys_operation_log")
 }
 

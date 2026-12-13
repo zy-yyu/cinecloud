@@ -7,7 +7,7 @@ import { readJson } from "@/lib/api/http";
 /** POST /api/merchant/pricing/{ruleId} —— 调整系数，必须大于 0 */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ ruleId: string }> }) {
   return withApi(async () => {
-    requireRole(req, 2, 9);
+    await requireRole(req, 2, 9);
     const { ruleId } = await ctx.params;
     const body = await readJson<{ coefficient?: number }>(req);
     const coefficient = Number(body.coefficient);

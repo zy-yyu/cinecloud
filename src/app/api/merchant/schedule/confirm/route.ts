@@ -13,7 +13,7 @@ type SlotInput = { hallId?: number; filmId?: number; startTime?: string; version
  */
 export async function POST(req: NextRequest) {
   return withApi(async () => {
-    requireRole(req, 2, 9);
+    await requireRole(req, 2, 9);
     const body = await readJson<{ cinemaId?: number; slots?: SlotInput[] }>(req);
     const cinemaId = Number(body.cinemaId);
     const slots = body.slots ?? [];

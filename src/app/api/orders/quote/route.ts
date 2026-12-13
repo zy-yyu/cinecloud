@@ -9,7 +9,7 @@ import { quote, seatPrice } from "@/lib/rules/pricing";
 /** POST /api/orders/quote —— 试算不落库 */
 export async function POST(req: NextRequest) {
   return withApi(async () => {
-    const payload = requireRole(req, 1);
+    const payload = await requireRole(req, 1);
     const body = await readJson<{ screeningId?: number; seatIds?: number[]; couponId?: number; usePoints?: boolean }>(req);
     const screeningId = Number(body.screeningId);
     const seatIds = (body.seatIds ?? []).map(Number);

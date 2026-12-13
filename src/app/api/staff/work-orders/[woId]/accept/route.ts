@@ -6,7 +6,7 @@ import { withApi, ok, badRequest, notFound } from "@/lib/api/result";
 /** POST /api/staff/work-orders/{woId}/accept —— 待接单 → 处理中 */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ woId: string }> }) {
   return withApi(async () => {
-    requireRole(req, 3, 2, 9);
+    await requireRole(req, 3, 2, 9);
     const { woId } = await ctx.params;
 
     const updated = await prisma.$executeRaw`

@@ -7,7 +7,7 @@ import { memberOf } from "@/lib/api/member";
 /** GET /api/member/profile —— 会员档案（含券与积分流水） */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    const payload = requireRole(req, 1);
+    const payload = await requireRole(req, 1);
     const member = await memberOf(payload);
 
     const [level, coupons, pointLogs, orderCount, ticketCount] = await Promise.all([

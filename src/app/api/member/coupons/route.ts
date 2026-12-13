@@ -7,7 +7,7 @@ import { memberOf } from "@/lib/api/member";
 /** GET /api/member/coupons —— 仅返回未使用券 */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    const payload = requireRole(req, 1);
+    const payload = await requireRole(req, 1);
     const member = await memberOf(payload);
     const coupons = await prisma.coupon.findMany({
       where: { memberId: member.memberId, useStatus: 0 },

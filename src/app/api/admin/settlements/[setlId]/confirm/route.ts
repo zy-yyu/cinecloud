@@ -6,7 +6,7 @@ import { withApi, ok, badRequest, notFound } from "@/lib/api/result";
 /** POST /api/admin/settlements/{setlId}/confirm —— 复核后不可修改 */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ setlId: string }> }) {
   return withApi(async () => {
-    requireRole(req, 9);
+    await requireRole(req, 9);
     const { setlId } = await ctx.params;
 
     const settlement = await prisma.settlement.findUnique({ where: { setlId: Number(setlId) } });
