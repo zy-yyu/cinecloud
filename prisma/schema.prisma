@@ -525,6 +525,7 @@ model SysRole {
   roleName String? @db.VarChar(32) @map("role_name")
   dataScope String? @db.VarChar(16) @default("ALL") @map("data_scope")
   users SysUserRole[]
+  permissions SysRolePermission[]
   @@map("sys_role")
 }
 
@@ -533,6 +534,7 @@ model SysPermission {
   permCode String? @db.VarChar(64) @map("perm_code")
   permName String? @db.VarChar(64) @map("perm_name")
   module String? @db.VarChar(32) @map("module")
+  roles SysRolePermission[]
   @@map("sys_permission")
 }
 
@@ -549,6 +551,8 @@ model SysRolePermission {
   roleId Int @map("role_id")
   permId Int @map("perm_id")
   @@id([roleId, permId])
+  role SysRole @relation(fields: [roleId], references: [roleId])
+  permission SysPermission @relation(fields: [permId], references: [permId])
   @@map("sys_role_permission")
 }
 

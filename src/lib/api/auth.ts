@@ -108,6 +108,26 @@ export async function requireRole(req: NextRequest, ...allowed: UserType[]): Pro
 }
 
 /**
+ * 角色 + 权限码双重校验：权限表（sys_role_permission）真正参与鉴权。
+ * 未配置权限码时直接拒绝，避免「忘了授权」被当成放行。
+ */
+export async function requirePerm(req: NextRequest, permCode: string, ...allowed: UserType[]): Promise<TokenPayload> {
+  const payload = await requireRole(req, ...allowed);
+
+  const user = await prisma.sysUser.findUnique({
+    where: { userId: payload.userId },
+    include: { roles: { include: { role: { include: { permissions: true } } } } },
+  });
+  const granted = new Set(
+    (user?.roles ?? []).flatMap((row) => row.role.permissions.map((item) => item.permId)),
+  );
+  const perm = await prisma.sysPermission.findFirst({ where: { permCode } });
+  if (!perm || !granted.has(perm.permId)) throw forbidden("当前角色没有该操作权限");
+
+  return payload;
+}
+
+/**
  * 观众端与员工端以令牌里的用户 ID 为准，禁止信任前端传入的 userId。
  */
 export function tokenOf(req: NextRequest): Promise<TokenPayload> {

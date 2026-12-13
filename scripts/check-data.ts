@@ -82,6 +82,51 @@ async function main() {
     hint: "biz_order_item.order_id 在 biz_order 中查不到",
   });
 
+  // 10. 退款金额 = 订单实付 − 手续费
+  const refunds = await prisma.refund.findMany();
+  const orderById = new Map((await prisma.ticketOrder.findMany({ select: { orderId: true, payableAmount: true } })).map((row) => [row.orderId, row]));
+  const badRefunds = refunds.filter((refund) => {
+    const order = orderById.get(refund.orderId);
+    if (!order) return true;
+    const expected = Number(order.payableAmount ?? 0) - Number(refund.refundFee ?? 0);
+    return Math.abs(expected - Number(refund.refundAmount ?? 0)) > 0.01;
+  });
+  checks.push({ name: "退款金额与手续费不符", count: badRefunds.length, hint: "实退 ≠ 实付 − 手续费" });
+
+  // 11. 已退款订单必须有退票单
+  const refundOrderIds = new Set(refunds.map((refund) => refund.orderId));
+  const refundedOrders = await prisma.ticketOrder.findMany({ where: { orderStatus: 4 }, select: { orderId: true } });
+  checks.push({
+    name: "已退款订单没有退票单",
+    count: refundedOrders.filter((order) => !refundOrderIds.has(order.orderId)).length,
+    hint: "order_status=4 但 biz_refund 无记录",
+  });
+
+  // 12. 改签单的原订单必须是已改签状态
+  const changes = await prisma.changeOrder.findMany();
+  const orderStatusMap = new Map((await prisma.ticketOrder.findMany({ select: { orderId: true, orderStatus: true } })).map((row) => [row.orderId, row.orderStatus]));
+  checks.push({
+    name: "改签单原订单状态不是已改签",
+    count: changes.filter((change) => orderStatusMap.get(change.orderId) !== 6).length,
+    hint: "biz_change.order_id 对应订单应为 order_status=6",
+  });
+
+  // 13. 已闭环工单必须有完成时间
+  checks.push({
+    name: "已闭环工单缺少完成时间",
+    count: await prisma.workOrder.count({ where: { woStatus: 4, finishTime: null } }),
+    hint: "wo_status=4 但 finish_time 为空",
+  });
+
+  // 14. 核验成功的日志必须对应已核验的票
+  const verifiedLogs = await prisma.gateLog.findMany({ where: { verifyResult: 1 }, select: { ticketNo: true } });
+  const checkedTickets = new Set((await prisma.ticket.findMany({ where: { ticketStatus: 1 }, select: { ticketNo: true } })).map((row) => row.ticketNo));
+  checks.push({
+    name: "核验日志与票状态不一致",
+    count: verifiedLogs.filter((log) => !checkedTickets.has(log.ticketNo ?? "")).length,
+    hint: "gate_log 成功但票不是已核验",
+  });
+
   let failed = 0;
   for (const check of checks) {
     if (check.count === 0) {

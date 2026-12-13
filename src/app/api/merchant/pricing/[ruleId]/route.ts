@@ -1,13 +1,13 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireRole } from "@/lib/api/auth";
+import { requirePerm } from "@/lib/api/auth";
 import { withApi, ok, badRequest, notFound } from "@/lib/api/result";
 import { readJson } from "@/lib/api/http";
 
 /** POST /api/merchant/pricing/{ruleId} —— 调整系数，必须大于 0 */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ ruleId: string }> }) {
   return withApi(async () => {
-    await requireRole(req, 2, 9);
+    await requirePerm(req, "merchant:schedule", 2, 9);
     const { ruleId } = await ctx.params;
     const body = await readJson<{ coefficient?: number }>(req);
     const coefficient = Number(body.coefficient);

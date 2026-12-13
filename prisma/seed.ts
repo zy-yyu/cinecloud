@@ -360,6 +360,7 @@ async function main() {
         assigneeId: employees[idx % employees.length].empId,
         creatorId: employees[0].empId,
         planTime: open ? new Date(Date.now() + (idx + 1) * 3_600_000) : dayOffset(idx - 2, 10),
+        finishTime: wo.woStatus >= 2 ? dayOffset(idx - 2, 15) : null,
         createTime: dayOffset(-idx),
       },
     });
@@ -393,6 +394,25 @@ async function main() {
   ];
   for (const [module, action, permName] of perms) {
     await prisma.sysPermission.create({ data: { permCode: `${module}:${action}`, permName, module } });
+  }
+
+  // 角色与权限映射：权限表真正参与鉴权
+  const permRows = await prisma.sysPermission.findMany();
+  const permOf = new Map(permRows.map((row) => [row.permCode ?? "", row.permId]));
+  const grant: Record<string, string[]> = {
+    ADMIN: ["admin:analytics", "admin:settlement", "admin:cinema", "admin:system", "merchant:dashboard", "merchant:schedule", "merchant:aftersale", "staff:workorder", "staff:payroll", "audience:ticket"],
+    MERCHANT: ["merchant:dashboard", "merchant:schedule", "merchant:aftersale"],
+    STAFF: ["staff:workorder", "staff:payroll"],
+    AUDIENCE: ["audience:ticket"],
+    MANAGER: ["merchant:dashboard", "merchant:schedule", "merchant:aftersale", "staff:workorder"],
+  };
+  for (const [roleCode, codes] of Object.entries(grant)) {
+    const role = roleRows.find((row) => row.roleCode === roleCode);
+    if (!role) continue;
+    for (const code of codes) {
+      const permId = permOf.get(code);
+      if (permId) await prisma.sysRolePermission.create({ data: { roleId: role.roleId, permId } });
+    }
   }
 
   const users = [

@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireRole } from "@/lib/api/auth";
+import { requirePerm, requireRole } from "@/lib/api/auth";
 import { withApi, ok, badRequest } from "@/lib/api/result";
 import { readJson, requireString } from "@/lib/api/http";
 
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
 /** POST /api/admin/system/params —— 改动即时生效并留痕 */
 export async function POST(req: NextRequest) {
   return withApi(async () => {
-    const payload = await requireRole(req, 9);
+    const payload = await requirePerm(req, "admin:system", 9);
     const body = await readJson<{ paramKey?: string; paramValue?: string }>(req);
     const operator = await prisma.sysUser.findUnique({ where: { userId: payload.userId } });
     const paramKey = requireString(body.paramKey, "参数名");
