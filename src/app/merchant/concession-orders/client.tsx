@@ -19,9 +19,10 @@ type Order = {
 };
 
 const filters = [
-  { value: undefined, label: "全部" },
-  { value: 0, label: "待取货" },
-  { value: 1, label: "已取货" },
+  { value: "all", label: "全部" },
+  { value: "0", label: "待取货" },
+  { value: "1", label: "已取货" },
+  { value: "refunded", label: "已退款" },
 ];
 
 export default function ConcessionOrdersPage() {
@@ -30,7 +31,7 @@ export default function ConcessionOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [pickup, setPickup] = useState<number | undefined>(undefined);
+  const [pickup, setPickup] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,7 +40,15 @@ export default function ConcessionOrdersPage() {
     setLoading(true);
     setError(null);
     try {
-      const result = await api<{ total: number; list: Order[] }>("/api/merchant/concession/orders", { query: { cinemaId, pickup, pageNo: page, pageSize: 20 } });
+      const result = await api<{ total: number; list: Order[] }>("/api/merchant/concession/orders", {
+        query: {
+          cinemaId,
+          pageNo: page,
+          pageSize: 20,
+          pickup: pickup === "0" || pickup === "1" ? pickup : undefined,
+          refunded: pickup === "refunded" ? 1 : undefined,
+        },
+      });
       setOrders(result.list);
       setTotal(result.total);
     } catch (err) {
@@ -76,7 +85,7 @@ export default function ConcessionOrdersPage() {
           <div className="flex gap-2">
             {filters.map((item) => (
               <button
-                key={String(item.value)}
+                key={item.value}
                 type="button"
                 onClick={() => {
                   setPickup(item.value);

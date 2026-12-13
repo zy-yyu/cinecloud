@@ -16,7 +16,7 @@ type Quote = {
   lines: { seatNo: string; seatType: number; price: number }[];
 };
 
-type Coupon = { couponId: number; couponName: string; faceValue: number; minAmount: number; effectiveTo: string };
+type Coupon = { couponId: number; couponName: string; faceValue: number; minAmount: number; effectiveTo: string; status?: "usable" | "used" | "expired" };
 
 export default function CheckoutPage() {
   const params = useSearchParams();
@@ -141,11 +141,18 @@ export default function CheckoutPage() {
                 }}
               >
                 <option value="">不使用优惠券</option>
-                {coupons.map((coupon) => (
-                  <option key={coupon.couponId} value={coupon.couponId}>
-                    {coupon.couponName}（满 {coupon.minAmount} 减 {coupon.faceValue}）
-                  </option>
-                ))}
+                {coupons
+                  .filter((coupon) => !coupon.status || coupon.status === "usable")
+                  .map((coupon) => {
+                    // 券门槛按「会员折扣后」的金额判断，和下单时的校验保持一致
+                    const base = quote.originalAmount - quote.memberDiscount;
+                    const unmet = coupon.minAmount > base;
+                    return (
+                      <option key={coupon.couponId} value={coupon.couponId} disabled={unmet}>
+                        {coupon.couponName}（满 {coupon.minAmount} 减 {coupon.faceValue}）{unmet ? `：还差 ¥${yuan(coupon.minAmount - base)}` : ""}
+                      </option>
+                    );
+                  })}
               </select>
 
               <label className="flex items-center justify-between text-sm">

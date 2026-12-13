@@ -11,9 +11,14 @@ export async function GET(req: NextRequest) {
     const cinemaId = queryInt(req, "cinemaId");
     if (!cinemaId) throw badRequest("cinemaId 不能为空");
     const pickup = queryInt(req, "pickup");
+    const refunded = queryInt(req, "refunded");
 
     const { pageNo, pageSize, skip, take } = paging(req, 20);
-    const where = { cinemaId, ...(pickup !== undefined ? { pickupStatus: pickup } : {}) };
+    const where = {
+      cinemaId,
+      ...(pickup !== undefined ? { pickupStatus: pickup } : {}),
+      ...(refunded === 1 ? { payStatus: 2 } : {}),
+    };
     const [total, orders] = await Promise.all([
       prisma.concessionOrder.count({ where }),
       prisma.concessionOrder.findMany({ where, orderBy: { createTime: "desc" }, skip, take, include: { items: true } }),
