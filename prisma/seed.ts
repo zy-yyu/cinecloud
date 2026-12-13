@@ -309,6 +309,14 @@ async function main() {
     });
   }
 
+  // 券包的已用 / 已过期样例，便于演示三种状态
+  await prisma.coupon.createMany({
+    data: [
+      { couponName: "周末观影券 15 元", faceValue: 15, minAmount: 50, effectiveFrom: dayOffset(-30), effectiveTo: dayOffset(-3), useStatus: 1, memberId: member1.memberId, channelCode: "APP" },
+      { couponName: "会员回馈券 8 元", faceValue: 8, minAmount: 30, effectiveFrom: dayOffset(-40), effectiveTo: dayOffset(-1), useStatus: 0, memberId: member1.memberId, channelCode: "APP" },
+    ],
+  });
+
   // ---------- 卖品 ----------
   const products = [
     { name: "小桶爆米花", category: "爆米花", price: 18, costPrice: 5, stock: 120, warnThreshold: 20 },

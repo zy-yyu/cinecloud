@@ -26,6 +26,8 @@ export default function WorkOrdersPage() {
   const session = useSessionGuard("/merchant/login", [2, 9]);
   const cinemaId = session?.cinemaId ?? 0;
   const [orders, setOrders] = useState<WorkOrder[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -35,13 +37,15 @@ export default function WorkOrdersPage() {
     setLoading(true);
     setError(null);
     try {
-      setOrders(await api<WorkOrder[]>("/api/merchant/work-orders", { query: { cinemaId } }));
+      const result = await api<{ total: number; list: WorkOrder[] }>("/api/merchant/work-orders", { query: { cinemaId, pageNo: page, pageSize: 20 } });
+      setOrders(result.list);
+      setTotal(result.total);
     } catch (err) {
       setError(err instanceof Error ? err.message : "工单加载失败");
     } finally {
       setLoading(false);
     }
-  }, [cinemaId]);
+  }, [cinemaId, page]);
 
   useEffect(() => {
     if (session) void load();
@@ -114,6 +118,11 @@ export default function WorkOrdersPage() {
                   ))}
                 </tbody>
               </table>
+            </div>
+            <div className="mt-3 flex items-center justify-end gap-2 text-xs">
+              <button type="button" className="text-muted disabled:opacity-40" disabled={page <= 1} onClick={() => setPage(page - 1)}>上一页</button>
+              <span className="text-muted">{page} / {Math.max(1, Math.ceil(total / 20))}</span>
+              <button type="button" className="text-muted disabled:opacity-40" disabled={page >= Math.ceil(total / 20)} onClick={() => setPage(page + 1)}>下一页</button>
             </div>
           </Card>
         ) : null}

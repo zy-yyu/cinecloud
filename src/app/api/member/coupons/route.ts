@@ -4,15 +4,18 @@ import { requireRole } from "@/lib/api/auth";
 import { withApi, ok } from "@/lib/api/result";
 import { memberOf } from "@/lib/api/member";
 
-/** GET /api/member/coupons —— 仅返回未使用券 */
+/** GET /api/member/coupons —— 券包：可用 / 已用 / 已过期 */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
     const payload = await requireRole(req, 1);
     const member = await memberOf(payload);
     const coupons = await prisma.coupon.findMany({
-      where: { memberId: member.memberId, useStatus: 0 },
-      orderBy: { effectiveTo: "asc" },
+      where: { memberId: member.memberId },
+      orderBy: [{ useStatus: "asc" }, { effectiveTo: "asc" }],
+      take: 100,
     });
+    const now = new Date();
+
     return ok(
       coupons.map((coupon) => ({
         couponId: coupon.couponId,
@@ -20,6 +23,7 @@ export async function GET(req: NextRequest) {
         faceValue: Number(coupon.faceValue ?? 0),
         minAmount: Number(coupon.minAmount ?? 0),
         effectiveTo: coupon.effectiveTo,
+        status: coupon.useStatus === 1 ? "used" : coupon.effectiveTo && coupon.effectiveTo < now ? "expired" : "usable",
       })),
     );
   });
