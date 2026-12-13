@@ -7,6 +7,7 @@ import { PcShell, useSessionGuard } from "@/components/pc";
 import { Badge, Button, Card, Empty, ErrorBox, Loading } from "@/components/ui";
 
 type Log = { user_name: string; module: string; action: string; ip: string; create_time: string };
+type LogPage = { total: number; pageNo: number; pageSize: number; list: Log[] };
 type Role = { roleId: number; roleCode: string; roleName: string; dataScope: string };
 type Permission = { permId: number; permCode: string; permName: string; module: string };
 type Channel = { channelId: number; name: string; channelType: number; shareRate: number; balance: number; prepaidTickets: number };
@@ -25,6 +26,10 @@ export default function SystemPage() {
   const session = useSessionGuard("/admin/login", [9]);
   const [tab, setTab] = useState<TabKey>("logs");
   const [logs, setLogs] = useState<Log[]>([]);
+  const [logTotal, setLogTotal] = useState(0);
+  const [logPage, setLogPage] = useState(1);
+  const [logModule, setLogModule] = useState("");
+  const [logKeyword, setLogKeyword] = useState("");
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [editing, setEditing] = useState<{ role: Role; permIds: number[] } | null>(null);
@@ -97,7 +102,11 @@ export default function SystemPage() {
     setLoading(true);
     setError(null);
     try {
-      if (key === "logs") setLogs(await api<Log[]>("/api/admin/system/logs"));
+      if (key === "logs") {
+        const page = await api<LogPage>("/api/admin/system/logs", { query: { pageNo: logPage, pageSize: 20, module: logModule || undefined, keyword: logKeyword || undefined } });
+        setLogs(page.list);
+        setLogTotal(page.total);
+      }
       if (key === "roles") setRoles(await api<Role[]>("/api/admin/system/roles"));
       if (key === "channels") setChannels(await api<Channel[]>("/api/admin/channels"));
       if (key === "coupons") setCoupons(await api<Coupon[]>("/api/admin/coupons"));
@@ -106,7 +115,7 @@ export default function SystemPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [logPage, logModule, logKeyword]);
 
   useEffect(() => {
     if (session) void load(tab);
@@ -133,7 +142,43 @@ export default function SystemPage() {
 
         {tab === "logs" && !loading ? (
           <Card>
-            <h2 className="mb-3 text-sm font-semibold">最近 200 条操作日志</h2>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold">操作日志（{logTotal} 条）</h2>
+              <select
+                className="min-h-9 rounded-xl border border-line px-2 text-xs"
+                value={logModule}
+                onChange={(event) => {
+                  setLogModule(event.target.value);
+                  setLogPage(1);
+                }}
+              >
+                {["", "auth", "admin", "system", "screening", "film", "concession", "channel", "coupon"].map((item) => (
+                  <option key={item} value={item}>{item || "全部模块"}</option>
+                ))}
+              </select>
+              <input
+                className="min-h-9 w-40 rounded-xl border border-line px-2 text-xs"
+                placeholder="搜索动作或操作人"
+                value={logKeyword}
+                onChange={(event) => setLogKeyword(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    setLogPage(1);
+                    void load("logs");
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="text-xs text-brand"
+                onClick={() => {
+                  setLogPage(1);
+                  void load("logs");
+                }}
+              >
+                查询
+              </button>
+            </div>
             {logs.length === 0 ? <Empty title="暂无日志" /> : null}
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -158,6 +203,40 @@ export default function SystemPage() {
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            <div className="mt-3 flex items-center justify-end gap-2 text-xs">
+              <button type="button" className="text-muted disabled:opacity-40" disabled={logPage <= 1} onClick={() => setLogPage(logPage - 1)}>
+                上一页
+              </button>
+              <span className="text-muted">{logPage} / {Math.max(1, Math.ceil(logTotal / 20))}</span>
+              <button
+                type="button"
+                className="text-muted disabled:opacity-40"
+                disabled={logPage >= Math.ceil(logTotal / 20)}
+                onClick={() => setLogPage(logPage + 1)}
+              >
+                下一页
+              </button>
+            </div>
+
+          </Card>
+        ) : null}
+
+        {tab === "roles" && !loading ? (
+          <Card>
+            <h2 className="mb-3 text-sm font-semibold">角色与数据范围</h2>
+            <div className="grid gap-3 md:grid-cols-2">
+              {roles.map((role) => (
+                <div key={role.roleCode} className="rounded-xl border border-line p-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-medium">{role.roleName}</p>
+                    <Badge tone="1">{role.roleCode}</Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-muted">数据范围：{role.dataScope}</p>
+                  <button type="button" className="mt-2 text-xs text-brand" onClick={() => editRole(role)}>配置权限</button>
+                </div>
+              ))}
             </div>
 
             {editing ? (
@@ -192,24 +271,6 @@ export default function SystemPage() {
                 </div>
               </div>
             ) : null}
-          </Card>
-        ) : null}
-
-        {tab === "roles" && !loading ? (
-          <Card>
-            <h2 className="mb-3 text-sm font-semibold">角色与数据范围</h2>
-            <div className="grid gap-3 md:grid-cols-2">
-              {roles.map((role) => (
-                <div key={role.roleCode} className="rounded-xl border border-line p-3">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-medium">{role.roleName}</p>
-                    <Badge tone="1">{role.roleCode}</Badge>
-                  </div>
-                  <p className="mt-1 text-xs text-muted">数据范围：{role.dataScope}</p>
-                  <button type="button" className="mt-2 text-xs text-brand" onClick={() => editRole(role)}>配置权限</button>
-                </div>
-              ))}
-            </div>
           </Card>
         ) : null}
 
