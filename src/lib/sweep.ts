@@ -41,9 +41,20 @@ export async function releaseExpiredLocks(now = new Date()): Promise<number> {
   return released;
 }
 
+/** 超过计划时间还没闭环的工单置为「已超时」（0/1 → 3），可被其他人补位接单 */
+export async function markOverdueWorkOrders(now = new Date()): Promise<number> {
+  return prisma.$executeRaw`
+    UPDATE biz_work_order
+       SET wo_status = 3
+     WHERE wo_status IN (0, 1)
+       AND plan_time IS NOT NULL
+       AND plan_time < ${now}`;
+}
+
 /** 读座位图、锁座前顺带清理一次，幂等 */
-export async function sweepExpired(now = new Date()): Promise<{ closed: number; released: number }> {
+export async function sweepExpired(now = new Date()): Promise<{ closed: number; released: number; overdue: number }> {
   const closed = await closeExpiredOrders(now);
   const released = await releaseExpiredLocks(now);
-  return { closed, released };
+  const overdue = await markOverdueWorkOrders(now);
+  return { closed, released, overdue };
 }

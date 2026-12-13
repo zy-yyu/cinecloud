@@ -6,7 +6,7 @@ import { withApi, ok, badRequest, conflict, notFound } from "@/lib/api/result";
 import { readJson } from "@/lib/api/http";
 import { quote } from "@/lib/rules/pricing";
 import { memberOf } from "@/lib/api/member";
-import { sweepExpired } from "@/lib/seats/sweep";
+import { sweepExpired } from "@/lib/sweep";
 
 const MAX_SEATS = 6;
 const LOCK_SECONDS = 180;

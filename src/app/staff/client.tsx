@@ -95,6 +95,7 @@ export default function StaffHome() {
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       {order.woStatus === 0 ? <Button onClick={() => act(order.woId, "accept")}>接单</Button> : null}
+                      {order.woStatus === 3 ? <Button onClick={() => act(order.woId, "accept")}>补位接单</Button> : null}
                       {order.woStatus === 1 ? (
                         <>
                           <label className="cursor-pointer rounded-xl border border-line px-3 py-2 text-xs text-brand">

@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { withApi, ok, notFound } from "@/lib/api/result";
-import { sweepExpired } from "@/lib/seats/sweep";
+import { sweepExpired } from "@/lib/sweep";
 
 /** GET /api/screenings/{id}/seats —— 座位图（含价格与状态） */
 export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {

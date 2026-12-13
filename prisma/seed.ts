@@ -347,7 +347,18 @@ async function main() {
     { title: "卫生间漏水维修", orderType: 1, areaDesc: "一层卫生间", woStatus: 1 },
   ];
   for (const [idx, wo] of woSpecs.entries()) {
-    await prisma.workOrder.create({ data: { cinemaId: cinema1.cinemaId, ...wo, assigneeId: employees[idx % employees.length].empId, creatorId: employees[0].empId, planTime: dayOffset(idx - 2, 10), createTime: dayOffset(-idx) } });
+    // 未闭环的工单计划时间放在未来，避免一进系统就被判超时
+    const open = wo.woStatus === 0 || wo.woStatus === 1;
+    await prisma.workOrder.create({
+      data: {
+        cinemaId: cinema1.cinemaId,
+        ...wo,
+        assigneeId: employees[idx % employees.length].empId,
+        creatorId: employees[0].empId,
+        planTime: open ? new Date(Date.now() + (idx + 1) * 3_600_000) : dayOffset(idx - 2, 10),
+        createTime: dayOffset(-idx),
+      },
+    });
   }
 
   // ---------- 系统账号与 RBAC ----------

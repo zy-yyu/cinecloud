@@ -16,11 +16,16 @@ async function main() {
 
   await prisma.seatLock.deleteMany({ where: { expireTime: { lt: now } } });
 
+  const overdue = await prisma.$executeRaw`
+    UPDATE biz_work_order
+       SET wo_status = 3
+     WHERE wo_status IN (0, 1) AND plan_time IS NOT NULL AND plan_time < ${now}`;
+
   // 操作日志保留 180 天
   const cutoff = new Date(Date.now() - 180 * 24 * 3600 * 1000);
   const purged = await prisma.sysOperationLog.deleteMany({ where: { createTime: { lt: cutoff } } });
 
-  console.log(`释放 ${released} 个过期锁座，清理 ${purged.count} 条 180 天前的日志`);
+  console.log(`释放 ${released} 个过期锁座，标记 ${overdue} 个超时工单，清理 ${purged.count} 条 180 天前的日志`);
   await prisma.$disconnect();
 }
 

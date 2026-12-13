@@ -10,7 +10,7 @@ import { Button, Card, ErrorBox, Loading, Toast, inputClass } from "@/components
 type Profile = {
   member: { nickname: string; phone: string; points: number; balance: number; totalSpend: number };
   level: { levelName: string; discountRate: number; pointsRatio: number; benefits: string } | null;
-  coupons: { couponId: number; couponName: string; faceValue: number; minAmount: number; effectiveTo: string }[];
+  coupons: { couponId: number; couponName: string; faceValue: number; minAmount: number; effectiveTo: string; daysLeft?: number }[];
   pointLogs: { points: number; changeType: number; remark: string; createTime: string }[];
   orderCount: number;
   ticketCount: number;
@@ -28,7 +28,15 @@ export default function MemberPage() {
     setLoading(true);
     setError(null);
     try {
-      setProfile(await api<Profile>("/api/member/profile"));
+      const data = await api<Profile>("/api/member/profile");
+      const now = Date.now();
+      setProfile({
+        ...data,
+        coupons: data.coupons.map((coupon) => ({
+          ...coupon,
+          daysLeft: Math.ceil((new Date(coupon.effectiveTo).getTime() - now) / 86_400_000),
+        })),
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "会员信息加载失败");
     } finally {
@@ -102,12 +110,18 @@ export default function MemberPage() {
               <p className="text-sm font-semibold">我的优惠券</p>
               <div className="mt-2 space-y-2">
                 {profile.coupons.length === 0 ? <p className="text-xs text-muted">暂无可用券</p> : null}
-                {profile.coupons.map((coupon) => (
-                  <div key={coupon.couponId} className="flex items-center justify-between rounded-xl border border-dashed border-line px-3 py-2 text-xs">
-                    <span>{coupon.couponName}</span>
-                    <span className="text-muted">有效期至 {when(coupon.effectiveTo)}</span>
-                  </div>
-                ))}
+                {profile.coupons.map((coupon) => {
+                  const days = coupon.daysLeft ?? 99;
+                  return (
+                    <div key={coupon.couponId} className="flex items-center justify-between rounded-xl border border-dashed border-line px-3 py-2 text-xs">
+                      <span>{coupon.couponName}</span>
+                      <span className="flex items-center gap-2">
+                        {days <= 3 ? <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">{days <= 0 ? "已过期" : `${days} 天后过期`}</span> : null}
+                        <span className="text-muted">有效期至 {when(coupon.effectiveTo)}</span>
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </Card>
 
