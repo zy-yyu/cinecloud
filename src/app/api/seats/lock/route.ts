@@ -6,6 +6,7 @@ import { withApi, ok, badRequest, conflict, notFound } from "@/lib/api/result";
 import { readJson } from "@/lib/api/http";
 import { seatPrice, quote } from "@/lib/rules/pricing";
 import { memberOf } from "@/lib/api/member";
+import { releaseExpiredLocks } from "@/lib/seats/sweep";
 
 const MAX_SEATS = 6;
 const LOCK_SECONDS = 180;
@@ -21,6 +22,8 @@ export async function POST(req: NextRequest) {
     if (!screeningId) throw badRequest("screeningId 不能为空");
     if (seatIds.length === 0) throw badRequest("请先选择座位");
     if (seatIds.length > MAX_SEATS) throw badRequest(`单次最多选择 ${MAX_SEATS} 个座位`);
+
+    await releaseExpiredLocks();
 
     const screening = await prisma.screening.findUnique({ where: { screeningId } });
     if (!screening) throw notFound("场次不存在");

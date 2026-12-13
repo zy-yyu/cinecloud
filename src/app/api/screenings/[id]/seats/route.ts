@@ -2,12 +2,15 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { withApi, ok, notFound } from "@/lib/api/result";
 import { seatPrice } from "@/lib/rules/pricing";
+import { releaseExpiredLocks } from "@/lib/seats/sweep";
 
 /** GET /api/screenings/{id}/seats —— 座位图（含价格与状态） */
 export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   return withApi(async () => {
     const { id } = await ctx.params;
     const screeningId = Number(id);
+
+    await releaseExpiredLocks();
 
     const screening = await prisma.screening.findUnique({
       where: { screeningId },
