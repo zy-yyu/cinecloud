@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
+import { localDate } from "@/lib/time";
 import { requireRole } from "@/lib/api/auth";
 import { withApi, ok, badRequest } from "@/lib/api/result";
 import { queryInt } from "@/lib/api/http";
@@ -26,10 +27,10 @@ export async function GET(req: NextRequest) {
     }
 
     return ok({
-      planDate: new Date().toISOString().slice(0, 10),
+      planDate: localDate(),
       algorithm: "按影厅轮转 + 影片评分优先",
       halls: halls.map((hall) => ({ hallId: hall.hallId, hallName: hall.hallName, rowCount: hall.rowCount, colCount: hall.colCount })),
-      planDateValue: new Date().toISOString().slice(0, 10),
+      planDateValue: localDate(),
       suggestion,
       slots,
     });

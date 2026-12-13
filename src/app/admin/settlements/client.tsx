@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { localDate } from "@/lib/time";
 import { api, day, downloadCsv, yuan } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
 import { adminNav } from "@/app/admin/nav";
@@ -32,7 +33,7 @@ export default function SettlementsPage() {
   const [cinemas, setCinemas] = useState<Cinema[]>([]);
   const [cinemaId, setCinemaId] = useState(1);
   const [periodStart, setPeriodStart] = useState(`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-01`);
-  const [periodEnd, setPeriodEnd] = useState(new Date().toISOString().slice(0, 10));
+  const [periodEnd, setPeriodEnd] = useState(localDate());
   const [items, setItems] = useState<Item[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

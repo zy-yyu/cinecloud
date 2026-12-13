@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { localDate } from "@/lib/time";
 import { api, when } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
 import { merchantNav } from "@/app/merchant/nav";
@@ -33,11 +34,14 @@ export default function SchedulePage() {
   const cinemaId = session?.cinemaId ?? 1;
   const [rows, setRows] = useState<Row[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(localDate());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [prices, setPrices] = useState<Record<number, string>>({});
+  const [hallFilter, setHallFilter] = useState("all");
+  const halls = [...new Set(rows.map((row) => row.hallName))];
+  const visibleRows = hallFilter === "all" ? rows : rows.filter((row) => row.hallName === hallFilter);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -125,6 +129,25 @@ export default function SchedulePage() {
           <input type="date" className="min-h-11 rounded-xl border border-line px-3 text-sm" value={date} onChange={(event) => setDate(event.target.value)} />
           <Button variant="ghost" onClick={load}>刷新</Button>
           <Button onClick={generate}>生成智能排片草案</Button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setHallFilter("all")}
+              className={`min-h-9 rounded-xl px-3 text-xs ${hallFilter === "all" ? "bg-brand text-white" : "bg-surface text-muted"}`}
+            >
+              全部影厅
+            </button>
+            {halls.map((hallName) => (
+              <button
+                key={hallName}
+                type="button"
+                onClick={() => setHallFilter(hallName)}
+                className={`min-h-9 rounded-xl px-3 text-xs ${hallFilter === hallName ? "bg-brand text-white" : "bg-surface text-muted"}`}
+              >
+                {hallName}
+              </button>
+            ))}
+          </div>
         </Card>
 
         {loading ? <Loading /> : null}
@@ -136,7 +159,8 @@ export default function SchedulePage() {
           <Card>
             <h2 className="mb-3 text-sm font-semibold">日期 {date} 的排片时间轴</h2>
             <div className="space-y-2">
-              {rows.map((row) => (
+              {visibleRows.length === 0 ? <p className="text-xs text-muted">该影厅当天没有场次</p> : null}
+              {visibleRows.map((row) => (
                 <div key={row.screeningId} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2">
                   <span className="w-24 font-mono text-xs text-muted">{when(row.startTime).slice(-5)} - {when(row.endTime).slice(-5)}</span>
                   <span className="w-28 truncate text-xs text-muted">{row.hallName}</span>

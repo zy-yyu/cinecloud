@@ -13,6 +13,8 @@ type Quote = {
   couponAmount: number;
   pointsDeduct: number;
   payableAmount: number;
+  availablePoints: number;
+  pointsUsed: number;
   lines: { seatNo: string; seatType: number; price: number }[];
 };
 
@@ -154,6 +156,8 @@ export default function CheckoutPage() {
                     );
                   })}
               </select>
+
+              {quote ? <p className="text-xs text-muted">可用积分 {quote.availablePoints}，本单最多抵扣 ¥{yuan(Math.min(quote.availablePoints / 100, 20))}{quote.pointsUsed > 0 ? `，已抵 ¥${yuan(quote.pointsDeduct)}` : ""}</p> : null}
 
               <label className="flex items-center justify-between text-sm">
                 <span>使用积分抵扣（100 积分 = 1 元）</span>

@@ -44,6 +44,7 @@ export async function POST(req: NextRequest) {
 
     return ok({
       ...result,
+      availablePoints: member.points ?? 0,
       lines: seats.map((seat, index) => ({
         seatNo: seat.seatNo,
         seatType: seat.seatType,
