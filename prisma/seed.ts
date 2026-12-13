@@ -401,7 +401,7 @@ async function main() {
   const permOf = new Map(permRows.map((row) => [row.permCode ?? "", row.permId]));
   const grant: Record<string, string[]> = {
     ADMIN: ["admin:analytics", "admin:settlement", "admin:cinema", "admin:system", "merchant:dashboard", "merchant:schedule", "merchant:aftersale", "staff:workorder", "staff:payroll", "audience:ticket"],
-    MERCHANT: ["merchant:dashboard", "merchant:schedule", "merchant:aftersale"],
+    MERCHANT: ["merchant:dashboard", "merchant:schedule", "merchant:aftersale", "staff:workorder"],
     STAFF: ["staff:workorder", "staff:payroll"],
     AUDIENCE: ["audience:ticket"],
     MANAGER: ["merchant:dashboard", "merchant:schedule", "merchant:aftersale", "staff:workorder"],

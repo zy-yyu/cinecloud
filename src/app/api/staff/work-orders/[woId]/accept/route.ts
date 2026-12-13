@@ -1,12 +1,12 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireRole } from "@/lib/api/auth";
+import { requirePerm } from "@/lib/api/auth";
 import { withApi, ok, badRequest, notFound } from "@/lib/api/result";
 
 /** POST /api/staff/work-orders/{woId}/accept —— 待接单 → 处理中 */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ woId: string }> }) {
   return withApi(async () => {
-    await requireRole(req, 3, 2, 9);
+    await requirePerm(req, "staff:workorder", 3, 2, 9);
     const { woId } = await ctx.params;
 
     // 待接单(0) 与已超时(3) 都可以接：超时工单允许共享员工补位

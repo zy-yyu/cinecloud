@@ -1,13 +1,13 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireRole } from "@/lib/api/auth";
+import { requirePerm } from "@/lib/api/auth";
 import { withApi, ok, notFound } from "@/lib/api/result";
 import { queryInt } from "@/lib/api/http";
 
 /** GET /api/staff/attendance?empId= */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    await requireRole(req, 3, 2, 9);
+    await requirePerm(req, "staff:payroll", 3, 2, 9);
     const empId = queryInt(req, "empId");
     if (!empId) throw notFound("缺少员工编号");
     const list = await prisma.attendance.findMany({ where: { empId }, orderBy: { workDate: "desc" } });

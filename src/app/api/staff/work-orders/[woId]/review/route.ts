@@ -1,13 +1,13 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireRole } from "@/lib/api/auth";
+import { requirePerm } from "@/lib/api/auth";
 import { withApi, ok, badRequest, notFound } from "@/lib/api/result";
 import { readJson } from "@/lib/api/http";
 
 /** POST /api/staff/work-orders/{woId}/review —— 待审核 → 已闭环；驳回退回处理中 */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ woId: string }> }) {
   return withApi(async () => {
-    await requireRole(req, 2, 9);
+    await requirePerm(req, "staff:workorder", 2, 9);
     const { woId } = await ctx.params;
     const body = await readJson<{ pass?: boolean }>(req);
     const target = body.pass ? 4 : 1;
