@@ -10,12 +10,13 @@ export async function GET(req: NextRequest) {
     const payload = await requireRole(req, 1);
     const member = await memberOf(payload);
 
-    const [level, coupons, pointLogs, orderCount, ticketCount] = await Promise.all([
+    const [level, coupons, pointLogs, orderCount, ticketCount, balanceLogs] = await Promise.all([
       prisma.memberLevel.findUnique({ where: { levelId: member.levelId ?? 1 } }),
       prisma.coupon.findMany({ where: { memberId: member.memberId, useStatus: 0 }, orderBy: { effectiveTo: "asc" } }),
       prisma.pointLog.findMany({ where: { memberId: member.memberId }, orderBy: { createTime: "desc" }, take: 20 }),
       prisma.ticketOrder.count({ where: { memberId: member.memberId } }),
       prisma.ticket.count({ where: { orderId: { in: (await prisma.ticketOrder.findMany({ where: { memberId: member.memberId }, select: { orderId: true } })).map((o) => o.orderId) } } }),
+      prisma.balanceLog.findMany({ where: { memberId: member.memberId }, orderBy: { createTime: "desc" }, take: 20 }),
     ]);
 
     return ok({
@@ -36,6 +37,7 @@ export async function GET(req: NextRequest) {
         effectiveTo: coupon.effectiveTo,
       })),
       pointLogs: pointLogs.map((log) => ({ points: log.points, changeType: log.changeType, remark: log.remark, createTime: log.createTime })),
+      balanceLogs: balanceLogs.map((log) => ({ amount: Number(log.amount ?? 0), changeType: log.changeType, remark: log.remark, createTime: log.createTime })),
       orderCount,
       ticketCount,
     });

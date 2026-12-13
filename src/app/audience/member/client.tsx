@@ -12,6 +12,7 @@ type Profile = {
   level: { levelName: string; discountRate: number; pointsRatio: number; benefits: string } | null;
   coupons: { couponId: number; couponName: string; faceValue: number; minAmount: number; effectiveTo: string; daysLeft?: number }[];
   pointLogs: { points: number; changeType: number; remark: string; createTime: string }[];
+  balanceLogs: { amount: number; changeType: number; remark: string; createTime: string }[];
   orderCount: number;
   ticketCount: number;
 };
@@ -126,6 +127,19 @@ export default function MemberPage() {
                     </div>
                   );
                 })}
+              </div>
+            </Card>
+
+            <Card>
+              <p className="text-sm font-semibold">储值明细</p>
+              <div className="mt-2 space-y-2">
+                {profile.balanceLogs.length === 0 ? <p className="text-xs text-muted">暂无储值记录</p> : null}
+                {profile.balanceLogs.map((log, index) => (
+                  <div key={index} className="flex items-center justify-between text-xs">
+                    <span className="text-muted">{log.remark} · {when(log.createTime)}</span>
+                    <span className={log.amount > 0 ? "text-emerald-600" : "text-rose-600"}>{log.amount > 0 ? "+" : ""}¥{Math.abs(log.amount).toFixed(2)}</span>
+                  </div>
+                ))}
               </div>
             </Card>
 

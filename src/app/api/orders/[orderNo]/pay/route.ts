@@ -39,6 +39,9 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ orderNo: s
           UPDATE biz_member SET balance = balance - ${amount}
            WHERE member_id = ${member.memberId} AND balance >= ${amount}`;
         if (deducted === 0) throw badRequest("储值卡余额不足，请换一种支付方式");
+        await tx.balanceLog.create({
+          data: { memberId: member.memberId, changeType: 2, amount: -amount, bizNo: orderNo, remark: "购票消费" },
+        });
       }
       const occupied = await tx.$executeRaw`
         UPDATE biz_screening_seat

@@ -572,3 +572,16 @@ model SysParam {
   remark String? @db.VarChar(200) @map("remark")
   @@map("sys_param")
 }
+
+model BalanceLog {
+  logId Int @id @default(autoincrement()) @map("log_id")
+  memberId Int @map("member_id")
+  changeType Int @default(1) @map("change_type")
+  amount Decimal @db.Decimal(10, 2) @map("amount")
+  bizNo String? @db.VarChar(40) @map("biz_no")
+  remark String? @db.VarChar(100) @map("remark")
+  createTime DateTime? @default(now()) @map("create_time")
+
+  @@index([memberId])
+  @@map("biz_balance_log")
+}

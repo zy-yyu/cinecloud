@@ -47,6 +47,12 @@ export async function POST(req: NextRequest) {
            SET sale_status = 0, order_id = NULL, version = version + 1
          WHERE id = ANY(${seatIds})`;
       await tx.ticketOrder.update({ where: { orderId: order.orderId }, data: { orderStatus: 4 } });
+      if (order.payChannel === "BALANCE") {
+        await tx.member.update({ where: { memberId: member.memberId }, data: { balance: { increment: quote.refundAmount } } });
+        await tx.balanceLog.create({
+          data: { memberId: member.memberId, changeType: 3, amount: quote.refundAmount, bizNo: order.orderNo, remark: "退票退回" },
+        });
+      }
       await tx.screening.update({ where: { screeningId: order.screeningId! }, data: { soldCount: { decrement: seatIds.length } } });
     });
 
