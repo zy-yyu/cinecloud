@@ -43,7 +43,8 @@ try {
   const title = await page.title();
   if (home?.ok()) pass("官网可访问", "状态 " + home.status());
   else fail("官网可访问", "状态 " + home?.status());
-  if (title.includes("云枢")) pass("标题包含站点名", title.slice(0, 40));
+  const siteKeyword = process.env.E2E_SITE_KEYWORD ?? "智影云";
+if (title.includes(siteKeyword)) pass("标题包含站点名", title.slice(0, 40));
   else fail("标题包含站点名", title);
 
   // 2. 404
