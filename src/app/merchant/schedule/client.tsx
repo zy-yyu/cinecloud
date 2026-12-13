@@ -5,7 +5,7 @@ import { localDate } from "@/lib/time";
 import { api, when } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
 import { merchantNav } from "@/app/merchant/nav";
-import { Button, Card, Empty, ErrorBox, Loading, Toast } from "@/components/ui";
+import { Button, Card, Empty, ErrorBox, Loading, Toast, Badge } from "@/components/ui";
 
 type Row = {
   screeningId: number;
@@ -170,6 +170,7 @@ export default function SchedulePage() {
                     <div className="h-full rounded-full bg-emerald-500" style={{ width: `${row.totalSeat === 0 ? 0 : Math.round((row.soldCount / row.totalSeat) * 100)}%` }} />
                   </div>
                   <span className="w-16 text-right font-mono text-xs">{row.soldCount}/{row.totalSeat}</span>
+                  {row.totalSeat > 0 && row.soldCount >= row.totalSeat ? <Badge tone="3">满场</Badge> : null}
                   <span className="flex items-center gap-1">
                     <span className="text-xs text-muted">¥</span>
                     <input

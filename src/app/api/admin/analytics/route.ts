@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
+import { localDate } from "@/lib/time";
 import { requireRole } from "@/lib/api/auth";
 import { withApi, ok } from "@/lib/api/result";
 import { queryInt } from "@/lib/api/http";
@@ -22,14 +23,14 @@ export async function GET(req: NextRequest) {
     for (let i = 0; i < days; i += 1) {
       const d = new Date(since);
       d.setDate(d.getDate() + i);
-      dailyMap.set(d.toISOString().slice(0, 10), { orders: 0, amount: 0 });
+      dailyMap.set(localDate(d), { orders: 0, amount: 0 });
     }
 
     const filmMap = new Map<string, { tickets: number; amount: number }>();
     const channelMap = new Map<string, { orders: number; amount: number }>();
 
     for (const order of orders) {
-      const key = order.createTime!.toISOString().slice(0, 10);
+      const key = localDate(order.createTime!);
       const row = dailyMap.get(key) ?? { orders: 0, amount: 0 };
       row.orders += 1;
       row.amount = Math.round((row.amount + Number(order.payableAmount)) * 100) / 100;
