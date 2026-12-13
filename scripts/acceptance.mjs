@@ -229,6 +229,25 @@ if (overview.data.pendingCinemas.length > 0) {
   check("T42", "审核后影城可被检索", false, "没有待审核影城");
 }
 
+console.log("== 场次取消（运营） ==");
+const tomorrowStr = (() => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+})();
+const tomorrowRows = await call("/api/merchant/schedule", { token: merchant.token, query: { cinemaId: merchant.cinemaId, date: tomorrowStr } });
+const activeRows = (tomorrowRows.data ?? []).filter((row) => row.status === 1);
+const cancelTarget = activeRows.find((row) => row.soldCount > 0) ?? activeRows[0];
+if (cancelTarget) {
+  const cancel = await call(`/api/merchant/screenings/${cancelTarget.screeningId}/cancel`, { method: "POST", token: merchant.token, body: { reason: "验收用例" } });
+  const repeat = await call(`/api/merchant/screenings/${cancelTarget.screeningId}/cancel`, { method: "POST", token: merchant.token });
+  const seatsAfter = await call(`/api/screenings/${cancelTarget.screeningId}/seats`);
+  const soldLeft = seatsAfter.data.seats.filter((seat) => seat.saleStatus === 2).length;
+  check("T46", "取消场次全额退票并释放座位", cancel.code === 0 && soldLeft === 0 && repeat.code === 400, `退 ${cancel.data?.refunded} 笔 / ¥${cancel.data?.refundAmount}`);
+} else {
+  check("T46", "取消场次", false, "明天没有可取消的场次");
+}
+
 console.log("== M6 员工端 ==");
 const me = await call("/api/staff/me", { token: staff.token });
 const bench = await call("/api/staff/workbench", { token: staff.token, query: { empId: me.data.empId } });

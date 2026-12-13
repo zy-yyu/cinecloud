@@ -6,7 +6,7 @@ import { PcShell, useSessionGuard } from "@/components/pc";
 import { merchantNav } from "@/app/merchant/nav";
 import { Button, Card, Empty, ErrorBox, Loading, Toast } from "@/components/ui";
 
-type Row = { screeningId: number; startTime: string; endTime: string; title: string; hallName: string; versionName: string; soldCount: number; totalSeat: number; status: number };
+type Row = { screeningId: number; startTime: string; endTime: string; title: string; hallName: string; versionName: string; soldCount: number; totalSeat: number; status: number; cancellable?: boolean };
 type Draft = {
   planDate: string;
   algorithm: string;
@@ -30,7 +30,9 @@ export default function SchedulePage() {
     setLoading(true);
     setError(null);
     try {
-      setRows(await api<Row[]>("/api/merchant/schedule", { query: { cinemaId, date } }));
+      const list = await api<Row[]>("/api/merchant/schedule", { query: { cinemaId, date } });
+      const now = Date.now();
+      setRows(list.map((row) => ({ ...row, cancellable: row.status === 1 && new Date(row.startTime).getTime() > now })));
     } catch (err) {
       setError(err instanceof Error ? err.message : "排片加载失败");
     } finally {
@@ -62,6 +64,20 @@ export default function SchedulePage() {
       void load();
     } catch (err) {
       setToast(err instanceof Error ? err.message : "确认失败");
+    }
+  }
+
+  async function cancelScreening(screeningId: number, title: string) {
+    if (!window.confirm(`取消「${title}」这一场？已售票将全额退款。`)) return;
+    try {
+      const result = await api<{ refunded: number; refundAmount: number }>(`/api/merchant/screenings/${screeningId}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({ reason: "影院设备或排片调整" }),
+      });
+      setToast(`已取消，退票 ${result.refunded} 笔，合计 ¥${result.refundAmount.toFixed(2)}`);
+      void load();
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "取消失败");
     }
   }
 
@@ -103,6 +119,13 @@ export default function SchedulePage() {
                     <div className="h-full rounded-full bg-emerald-500" style={{ width: `${row.totalSeat === 0 ? 0 : Math.round((row.soldCount / row.totalSeat) * 100)}%` }} />
                   </div>
                   <span className="w-16 text-right font-mono text-xs">{row.soldCount}/{row.totalSeat}</span>
+                  {row.cancellable ? (
+                    <button type="button" className="text-xs text-rose-600" onClick={() => cancelScreening(row.screeningId, row.title)}>
+                      取消
+                    </button>
+                  ) : (
+                    <span className="text-xs text-muted">{row.status === 1 ? "" : "已取消"}</span>
+                  )}
                 </div>
               ))}
             </div>
