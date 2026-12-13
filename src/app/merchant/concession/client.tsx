@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { merchantNav } from "@/app/merchant/nav";
 import { api, yuan } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
-import { Badge, Button, Card, Empty, ErrorBox, Loading, Toast } from "@/components/ui";
+import { Badge, Button, Card, Empty, ErrorBox, Loading, Toast, inputClass } from "@/components/ui";
 
 type Product = {
   productId: number;
@@ -26,6 +26,8 @@ export default function ConcessionPage() {
   const [toast, setToast] = useState<string | null>(null);
   const [pickupCode, setPickupCode] = useState("");
   const [pickupResult, setPickupResult] = useState<{ orderNo: string; items: { productName: string; quantity: number }[] } | null>(null);
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ name: "", category: "小食", price: 15, stock: 50, warnThreshold: 10 });
 
   const load = useCallback(async () => {
     if (!cinemaId) return;
@@ -43,6 +45,33 @@ export default function ConcessionPage() {
   useEffect(() => {
     if (session) void load();
   }, [session, load]);
+
+  async function createProduct() {
+    try {
+      await api("/api/merchant/concession/products", {
+        method: "POST",
+        body: JSON.stringify({ cinemaId, ...form }),
+      });
+      setToast(`${form.name} 已上架`);
+      setForm({ name: "", category: "小食", price: 15, stock: 50, warnThreshold: 10 });
+      setOpen(false);
+      void load();
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "上架失败");
+    }
+  }
+
+  async function toggleStatus(product: Product & { status?: number }) {
+    try {
+      await api(`/api/merchant/concession/products/${product.productId}`, {
+        method: "POST",
+        body: JSON.stringify({ status: product.status === 1 ? 0 : 1 }),
+      });
+      void load();
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "操作失败");
+    }
+  }
 
   async function pickup() {
     try {
@@ -86,8 +115,20 @@ export default function ConcessionPage() {
           <div className="flex items-center gap-2 text-xs">
             <Badge tone={lowCount > 0 ? "3" : "2"}>{lowCount > 0 ? `${lowCount} 项待补货` : "库存充足"}</Badge>
             <Button variant="ghost" onClick={load}>刷新</Button>
+            <Button onClick={() => setOpen(!open)}>{open ? "收起" : "新增商品"}</Button>
           </div>
         </Card>
+
+        {open ? (
+          <Card className="grid gap-3 md:grid-cols-5">
+            <label className="text-xs text-muted">名称<input className={inputClass} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
+            <label className="text-xs text-muted">分类<input className={inputClass} value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} /></label>
+            <label className="text-xs text-muted">单价<input type="number" className={inputClass} value={form.price} onChange={(event) => setForm({ ...form, price: Number(event.target.value) })} /></label>
+            <label className="text-xs text-muted">库存<input type="number" className={inputClass} value={form.stock} onChange={(event) => setForm({ ...form, stock: Number(event.target.value) })} /></label>
+            <label className="text-xs text-muted">阈值<input type="number" className={inputClass} value={form.warnThreshold} onChange={(event) => setForm({ ...form, warnThreshold: Number(event.target.value) })} /></label>
+            <div className="md:col-span-5"><Button onClick={createProduct}>保存并上架</Button></div>
+          </Card>
+        ) : null}
 
         <Card className="flex flex-wrap items-center gap-3">
           <div className="flex-1">
@@ -132,6 +173,7 @@ export default function ConcessionPage() {
                     <th className="py-2">阈值</th>
                     <th className="py-2">状态</th>
                     <th className="py-2">补货</th>
+                    <th className="py-2">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -155,6 +197,9 @@ export default function ConcessionPage() {
                           />
                           <button type="button" className="text-brand" onClick={() => restock(product)}>补货</button>
                         </div>
+                      </td>
+                      <td className="py-2">
+                        <button type="button" className="text-muted" onClick={() => toggleStatus(product)}>下线</button>
                       </td>
                     </tr>
                   ))}

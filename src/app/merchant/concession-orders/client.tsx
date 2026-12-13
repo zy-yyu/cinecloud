@@ -13,6 +13,7 @@ type Order = {
   nickname: string;
   totalAmount: number;
   pickupStatus: number;
+  payStatus: number;
   createTime: string;
   items: { productName: string; quantity: number }[];
 };
@@ -49,6 +50,16 @@ export default function ConcessionOrdersPage() {
   }, [session, load]);
 
   const waiting = orders.filter((order) => order.pickupStatus === 0).length;
+
+  async function refund(order: Order) {
+    if (!window.confirm(`退掉 ${order.orderNo}？商品库存会退回。`)) return;
+    try {
+      await api(`/api/merchant/concession/orders/${order.coId}/refund`, { method: "POST" });
+      void load();
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "退款失败");
+    }
+  }
 
   return (
     <PcShell title="影院运营端" items={merchantNav}>
@@ -90,6 +101,7 @@ export default function ConcessionOrdersPage() {
                     <th className="py-2">金额</th>
                     <th className="py-2">状态</th>
                     <th className="py-2">下单时间</th>
+                    <th className="py-2">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -102,6 +114,13 @@ export default function ConcessionOrdersPage() {
                       <td className="py-2 font-mono">¥{yuan(order.totalAmount)}</td>
                       <td className="py-2"><Badge tone={order.pickupStatus === 1 ? "4" : "2"}>{order.pickupStatus === 1 ? "已取货" : "待取货"}</Badge></td>
                       <td className="py-2 text-muted">{when(order.createTime)}</td>
+                      <td className="py-2">
+                        {order.payStatus === 1 && order.pickupStatus === 0 ? (
+                          <button type="button" className="text-rose-600" onClick={() => refund(order)}>退款</button>
+                        ) : (
+                          <span className="text-muted">{order.payStatus === 2 ? "已退款" : "-"}</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
