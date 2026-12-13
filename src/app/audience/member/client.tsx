@@ -25,6 +25,7 @@ export default function MemberPage() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [recharge, setRecharge] = useState(100);
+  const [pwd, setPwd] = useState({ old: "", next: "", confirm: "" });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -61,6 +62,21 @@ export default function MemberPage() {
       void load();
     } catch (err) {
       setToast(err instanceof Error ? err.message : "充值失败");
+    }
+  }
+
+  async function changePassword() {
+    if (pwd.next !== pwd.confirm) {
+      setToast("两次输入的新密码不一致");
+      return;
+    }
+    try {
+      await api("/api/auth/password", { method: "POST", body: JSON.stringify({ oldPassword: pwd.old, newPassword: pwd.next }) });
+      clearSession();
+      setToast("密码已修改，请重新登录");
+      setTimeout(() => router.push("/audience/login"), 800);
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "修改失败");
     }
   }
 
@@ -189,6 +205,14 @@ export default function MemberPage() {
                   </div>
                 ))}
               </div>
+            </Card>
+
+            <Card className="space-y-2">
+              <p className="text-sm font-semibold">修改密码</p>
+              <input className={inputClass} type="password" placeholder="原密码" value={pwd.old} onChange={(event) => setPwd({ ...pwd, old: event.target.value })} />
+              <input className={inputClass} type="password" placeholder="新密码（至少 8 位）" value={pwd.next} onChange={(event) => setPwd({ ...pwd, next: event.target.value })} />
+              <input className={inputClass} type="password" placeholder="确认新密码" value={pwd.confirm} onChange={(event) => setPwd({ ...pwd, confirm: event.target.value })} />
+              <Button onClick={changePassword}>保存新密码</Button>
             </Card>
 
             <div className="grid grid-cols-2 gap-2">

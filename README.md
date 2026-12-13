@@ -11,6 +11,16 @@
 | 平台总后台 | `/` → 平台总后台 | PC Web | 票房分析、分账结算、影城审核、业务参数 |
 | 员工端 | `/` → 员工端 | 移动 H5 | 工单接单与提交、薪资与考勤 |
 
+## 截图
+
+| 四端入口 | 观众端（H5） |
+| --- | --- |
+| ![四端入口](docs/assets/entry.png) | ![观众端](docs/assets/audience.png) |
+
+| 影院运营端 | 平台后台 |
+| --- | --- |
+| ![运营端](docs/assets/merchant.png) | ![平台后台](docs/assets/admin.png) |
+
 ## 技术栈
 
 Next.js 16（App Router）+ React 19 + TypeScript + Tailwind CSS 4 + PostgreSQL + Prisma 7。
