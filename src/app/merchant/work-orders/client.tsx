@@ -90,7 +90,7 @@ export default function WorkOrdersPage() {
                 </thead>
                 <tbody>
                   {orders.map((order) => (
-                    <tr key={order.woId} className="border-t border-line">
+                    <tr key={order.woId} className={`border-t border-line ${order.woStatus === 3 ? "bg-rose-50/60" : ""}`}>
                       <td className="py-2">{order.title}</td>
                       <td className="py-2 text-muted">{order.areaDesc || "-"}</td>
                       <td className="py-2 text-muted">{order.assignee || "未指派"}</td>

@@ -127,6 +127,28 @@ async function main() {
     hint: "gate_log 成功但票不是已核验",
   });
 
+  // 15. 最新改价记录必须与场次现价一致
+  const priceLogs = await prisma.priceLog.findMany({ orderBy: [{ screeningId: "asc" }, { logId: "desc" }] });
+  const latestPrice = new Map<number, number>();
+  for (const log of priceLogs) if (!latestPrice.has(log.screeningId)) latestPrice.set(log.screeningId, Number(log.newPrice ?? 0));
+  const screenings = await prisma.screening.findMany({ select: { screeningId: true, basePrice: true } });
+  checks.push({
+    name: "最新改价记录与场次现价不一致",
+    count: screenings.filter((row) => latestPrice.has(row.screeningId) && Math.abs((latestPrice.get(row.screeningId) ?? 0) - Number(row.basePrice ?? 0)) > 0.01).length,
+    hint: "biz_price_log 最新 new_price ≠ biz_screening.base_price",
+  });
+
+  // 16. 库存流水最新结存必须与商品现库存一致
+  const stockLogs = await prisma.stockLog.findMany({ orderBy: [{ productId: "asc" }, { logId: "desc" }] });
+  const latestStock = new Map<number, number>();
+  for (const log of stockLogs) if (!latestStock.has(log.productId)) latestStock.set(log.productId, log.stockAfter);
+  const products = await prisma.concessionProduct.findMany({ select: { productId: true, stock: true } });
+  checks.push({
+    name: "库存流水结存与商品库存不一致",
+    count: products.filter((row) => latestStock.has(row.productId) && latestStock.get(row.productId) !== (row.stock ?? 0)).length,
+    hint: "biz_stock_log 最新 stock_after ≠ biz_concession_product.stock",
+  });
+
   let failed = 0;
   for (const check of checks) {
     if (check.count === 0) {
