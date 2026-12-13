@@ -5,8 +5,8 @@ services:
       dockerfile: Dockerfile
     # 镜像由 GitHub Actions 构建并推送到 ghcr.io；
     # 本地执行 docker compose build 时也会以这个 tag 产出，便于离线回退。
-    image: ghcr.io/zy-yyu/nexbase:latest
-    container_name: nexbase-app
+    image: ghcr.io/zy-yyu/cinecloud:latest
+    container_name: cinecloud-app
     restart: unless-stopped
     network_mode: host
     env_file:

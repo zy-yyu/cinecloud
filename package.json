@@ -2,7 +2,7 @@
   "name": "cinecloud",
   "version": "0.1.0",
   "private": true,
-  "description": "云枢 NexBase — 可复用的智能应用底座",
+  "description": "智影云 CineCloud — 可复用的智能应用底座",
   "scripts": {
     "dev": "next dev",
     "postinstall": "prisma generate",

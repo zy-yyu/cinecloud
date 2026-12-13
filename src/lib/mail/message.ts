@@ -24,7 +24,7 @@ export function formatAddress(address: string): string {
 export function buildMessage(message: MailMessage): string {
   const date = message.date ?? new Date();
   const body = Buffer.from(message.text, "utf8").toString("base64");
-  const messageId = `<${date.getTime()}.${Math.random().toString(36).slice(2)}@nexbase>`;
+  const messageId = `<${date.getTime()}.${Math.random().toString(36).slice(2)}@cinecloud>`;
 
   return [
     `From: ${formatAddress(message.from)}`,

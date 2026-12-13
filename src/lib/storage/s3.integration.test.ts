@@ -19,7 +19,7 @@ const server = createServer((req, res) => {
     lastAuth = String(req.headers.authorization ?? "");
     lastContentType = String(req.headers["content-type"] ?? "");
 
-    const key = decodeURIComponent((req.url ?? "/").replace(/^\/nexbase-test\//, ""));
+    const key = decodeURIComponent((req.url ?? "/").replace(/^\/cinecloud-test\//, ""));
 
     if (!lastAuth.startsWith("AWS4-HMAC-SHA256")) {
       res.statusCode = 403;
@@ -64,7 +64,7 @@ beforeAll(async () => {
 
   process.env.STORAGE_DRIVER = "s3";
   process.env.S3_ENDPOINT = origin;
-  process.env.S3_BUCKET = "nexbase-test";
+  process.env.S3_BUCKET = "cinecloud-test";
   process.env.S3_REGION = "us-east-1";
   process.env.S3_ACCESS_KEY_ID = "AKIATEST";
   process.env.S3_SECRET_ACCESS_KEY = "secret-test";

@@ -94,7 +94,7 @@ export default function Home() {
           <div className="relative mx-auto max-w-6xl px-6 pt-24 pb-20 md:pt-32 md:pb-28">
             <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs text-white/70">
               <span className="size-1.5 rounded-full bg-emerald-400" />
-              基于云枢 NexBase · 首个落地项目
+              影院智能票务与运营管理 · 持续迭代中
             </p>
             <h1 className="mt-7 max-w-3xl text-balance text-4xl font-semibold leading-[1.15] tracking-tight md:text-6xl">
               影院票务与运营，<span className="inline-block bg-gradient-to-r from-sky-300 to-emerald-300 bg-clip-text text-transparent">

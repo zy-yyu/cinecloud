@@ -3,7 +3,7 @@ import { checkPasswordStrength } from "./password";
 
 describe("checkPasswordStrength", () => {
   it("通过常见强密码", () => {
-    expect(checkPasswordStrength("Nexbase@2026")).toBeNull();
+    expect(checkPasswordStrength("Cinecloud@2026")).toBeNull();
     expect(checkPasswordStrength("Student@123")).toBeNull();
   });
 

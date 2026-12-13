@@ -67,7 +67,7 @@ export async function requestResetAction(_prev: ForgotState, formData: FormData)
         to,
         subject,
         text: [
-          "你（或他人）在云枢 NexBase 申请重置密码。",
+          "你（或他人）在智影云 CineCloud 申请重置密码。",
           "",
           `重置链接（${resetTtlMinutes()} 分钟内有效，仅可使用一次）：`,
           link,

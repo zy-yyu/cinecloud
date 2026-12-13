@@ -18,7 +18,7 @@ import { chunkText } from "../src/lib/ai/chunker";
  */
 const PRIMARY = {
   code: process.env.SEED_TENANT_CODE?.trim() || "demo",
-  name: process.env.SEED_TENANT_NAME?.trim() || "云枢演示大学",
+  name: process.env.SEED_TENANT_NAME?.trim() || "智影云国际影城",
   adminEmail: process.env.SEED_ADMIN_EMAIL?.trim() || "admin@demo.edu",
   adminPassword: process.env.SEED_ADMIN_PASSWORD?.trim() || "Admin@123",
 };

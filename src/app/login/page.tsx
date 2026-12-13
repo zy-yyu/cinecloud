@@ -31,7 +31,7 @@ export default function LoginPage() {
             <li>· 管理员进入系统管理</li>
           </ul>
         </div>
-        <p className="relative text-xs text-white/30">© 2026 云枢 NexBase</p>
+        <p className="relative text-xs text-white/30">© 2026 智影云 CineCloud</p>
       </aside>
 
       <main className="flex flex-col items-center justify-center gap-8 px-6 py-16">

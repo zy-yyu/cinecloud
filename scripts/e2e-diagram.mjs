@@ -30,7 +30,7 @@ const rects = await svg.locator("rect").count();
 const paths = await svg.locator("path").count();
 console.log("3) SVG 节点数：", rects, "，连线路径数：", paths);
 
-await svg.screenshot({ path: "F:\\Project\\nexbase\\docs\\assets\\diagram-sample.png" });
+await svg.screenshot({ path: "F:\\Project\\cinecloud\\docs\\assets\\diagram-sample.png" });
 console.log("4) 截图已保存");
 
 await browser.close();

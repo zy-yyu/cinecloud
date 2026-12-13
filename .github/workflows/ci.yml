@@ -50,9 +50,9 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: nexbase
-          POSTGRES_PASSWORD: nexbase
-          POSTGRES_DB: nexbase
+          POSTGRES_USER: cinecloud
+          POSTGRES_PASSWORD: cinecloud
+          POSTGRES_DB: cinecloud
         ports:
           - 5432:5432
         options: >-
@@ -62,7 +62,7 @@ jobs:
           --health-retries 5
 
     env:
-      DATABASE_URL: "postgresql://nexbase:nexbase@127.0.0.1:5432/nexbase?schema=public"
+      DATABASE_URL: "postgresql://cinecloud:cinecloud@127.0.0.1:5432/cinecloud?schema=public"
       AUTH_SECRET: "ci-only-secret-not-for-production"
       COOKIE_SECURE: "false"
       UPLOAD_DIR: "./uploads"

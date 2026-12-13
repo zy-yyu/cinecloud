@@ -127,7 +127,7 @@ async function HealthBoard() {
       <p className="text-xs leading-6 text-muted">
         更细的指标（慢查询、请求量）走 <code className="rounded bg-surface px-1">/api/metrics</code>，
         需要 <code className="rounded bg-surface px-1">METRICS_TOKEN</code>；
-        进程级日志在服务器 <code className="rounded bg-surface px-1">docker logs nexbase-app</code>。
+        进程级日志在服务器 <code className="rounded bg-surface px-1">docker logs cinecloud-app</code>。
       </p>
     </div>
   );
