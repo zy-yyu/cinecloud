@@ -15,6 +15,8 @@ type Dashboard = {
   occupancy: number;
   boxOffice: number;
   weekly: { date: string; amount: number }[];
+  pendingWorkOrders: number;
+  overdueWorkOrders: number;
   abnormalOrders: number;
   screenings: { screeningId: number; title: string; hallName: string; startTime: string; soldCount: number; totalSeat: number; status: number }[];
   hourly: { hour: number; orders: number; amount: number }[];
@@ -101,11 +103,17 @@ export default function MerchantDashboard() {
             </button>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <Stat label="今日场次" value={data.todayScreenings} />
             <Stat label="售出座位" value={`${data.soldSeats}/${data.totalSeats}`} hint={`上座率 ${data.occupancy}%`} />
             <Stat label="今日票房" value={`¥${yuan(data.boxOffice)}`} tone="brand" />
             <Stat label="异常退改" value={data.abnormalOrders} tone={data.abnormalOrders > 0 ? "warn" : "default"} />
+            <Stat
+              label="待处理工单"
+              value={data.pendingWorkOrders}
+              hint={data.overdueWorkOrders > 0 ? `${data.overdueWorkOrders} 个已超时，可补位` : "无超时工单"}
+              tone={data.overdueWorkOrders > 0 ? "warn" : "default"}
+            />
           </div>
 
           <Card>

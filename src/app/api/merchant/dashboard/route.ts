@@ -43,6 +43,11 @@ export async function GET(req: NextRequest) {
       .filter((product) => (product.stock ?? 0) <= (product.warnThreshold ?? 0))
       .map((product) => ({ name: product.name, stock: product.stock, warnThreshold: product.warnThreshold }));
 
+    const [pendingWorkOrders, overdueWorkOrders] = await Promise.all([
+      prisma.workOrder.count({ where: { cinemaId, woStatus: { in: [0, 1, 2] } } }),
+      prisma.workOrder.count({ where: { cinemaId, woStatus: 3 } }),
+    ]);
+
     const abnormalRefunds = await prisma.refund.count({
       where: { applyTime: { gte: new Date(Date.now() - 3600_000) } },
     });
@@ -73,6 +78,8 @@ export async function GET(req: NextRequest) {
       occupancy: totalSeats === 0 ? 0 : Math.round((soldSeats / totalSeats) * 1000) / 10,
       boxOffice: Math.round(boxOffice * 100) / 100,
       weekly,
+      pendingWorkOrders,
+      overdueWorkOrders,
       abnormalOrders: abnormalRefunds,
       screenings: screenings.map((item) => ({
         screeningId: item.screeningId,
