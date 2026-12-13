@@ -585,3 +585,15 @@ model BalanceLog {
   @@index([memberId])
   @@map("biz_balance_log")
 }
+
+model SysVerifyCode {
+  id Int @id @default(autoincrement())
+  phone String @db.VarChar(20) @map("phone")
+  code String @db.VarChar(8) @map("code")
+  expireTime DateTime @map("expire_time")
+  used Int @default(0) @map("used")
+  createTime DateTime? @default(now()) @map("create_time")
+
+  @@index([phone])
+  @@map("sys_verify_code")
+}

@@ -49,6 +49,7 @@ const toSession = (data) => ({
 await shoot("01-entry", "/", { width: 1440, height: 960 });
 await shoot("02-audience-home", "/audience", { width: 390, height: 844 });
 await shoot("02b-audience-login", "/audience/login", { width: 390, height: 844 });
+await shoot("02c-audience-forgot", "/audience/forgot", { width: 390, height: 844 });
 await shoot("03-audience-films", "/audience/films/1", { width: 390, height: 844 });
 
 const films = await (await fetch(`${BASE}/api/films?cinemaId=${(await (await fetch(`${BASE}/api/cinemas`)).json()).data[0].cinemaId}`)).json();

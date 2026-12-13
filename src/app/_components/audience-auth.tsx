@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, saveSession } from "@/lib/client";
 import { Button, Field, inputClass, Toast } from "@/components/ui";
@@ -66,6 +67,10 @@ export function AudienceAuth() {
       </div>
 
       {mode === "login" ? (
+        <>
+        <div className="text-center text-xs">
+          <Link href="/audience/forgot" className="text-brand">忘记密码？</Link>
+        </div>
         <LoginForm
           title="观众登录"
           subtitle="登录后可购票、查看电子票与会员权益"
@@ -73,6 +78,7 @@ export function AudienceAuth() {
           redirect="/audience"
           demo={[{ account: "audience", password: "Audience@123" }]}
         />
+        </>
       ) : (
         <div className="mx-auto flex w-full max-w-sm flex-col gap-4 rounded-3xl border border-line bg-white p-7 shadow-[0_20px_60px_-30px_rgba(16,24,40,0.35)]">
           <div>
