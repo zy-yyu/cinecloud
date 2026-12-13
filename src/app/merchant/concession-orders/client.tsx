@@ -24,6 +24,7 @@ const filters = [
   { value: "0", label: "待取货" },
   { value: "1", label: "已取货" },
   { value: "refunded", label: "已退款" },
+  { value: "expired", label: "已过期" },
 ];
 
 export default function ConcessionOrdersPage() {
@@ -48,6 +49,7 @@ export default function ConcessionOrdersPage() {
           pageSize: 20,
           pickup: pickup === "0" || pickup === "1" ? pickup : undefined,
           refunded: pickup === "refunded" ? 1 : undefined,
+          expired: pickup === "expired" ? 1 : undefined,
         },
       });
       const now = Date.now();
@@ -132,7 +134,7 @@ export default function ConcessionOrdersPage() {
                       <td className="py-2 font-mono">¥{yuan(order.totalAmount)}</td>
                       <td className="py-2">
                         <Badge tone={order.payStatus === 2 || order.pickupStatus === 1 ? "4" : "2"}>
-                          {order.payStatus === 2 ? "已退款" : order.pickupStatus === 1 ? "已取货" : "待取货"}
+                          {order.pickupStatus === 2 ? "已过期" : order.payStatus === 2 ? "已退款" : order.pickupStatus === 1 ? "已取货" : "待取货"}
                         </Badge>
                         {order.pickupStatus === 0 && order.payStatus === 1 ? (
                           <span className={`ml-2 text-[11px] ${(order.hoursLeft ?? 0) > 0 ? "text-muted" : "text-rose-600"}`}>

@@ -197,6 +197,13 @@ if (low) {
   check("T36", "库存不足被拒绝", over.code === 409, over.message);
   const ok2 = await call("/api/concession/orders", { method: "POST", token: audience.token, body: { cinemaId, items: [{ productId: low.productId, quantity: 1 }] } });
   check("T37", "卖品下单生成取货码", ok2.code === 0 && /^\d{6}$/.test(ok2.data.pickupCode), ok2.data?.pickupCode);
+
+  const pickup = await call("/api/merchant/concession/pickup", { method: "POST", token: merchant.token, body: { code: ok2.data.pickupCode } });
+  const pickupAgain = await call("/api/merchant/concession/pickup", { method: "POST", token: merchant.token, body: { code: ok2.data.pickupCode } });
+  check("T52", "取货码核销成功且不可重复核销", pickup.code === 0 && pickupAgain.code === 400);
+
+  const refundPicked = await call(`/api/merchant/concession/orders/${ok2.data.coId}/refund`, { method: "POST", token: merchant.token });
+  check("T53", "已取货的卖品订单不能退款", refundPicked.code === 400, refundPicked.message);
 }
 
 console.log("== M5 运营端与后台 ==");
