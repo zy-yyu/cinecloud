@@ -14,6 +14,7 @@ export default function AudienceHome() {
   const [cinemaId, setCinemaId] = useState<number | null>(null);
   const [films, setFilms] = useState<Film[]>([]);
   const [keyword, setKeyword] = useState("");
+  const [category, setCategory] = useState("全部");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,6 +24,7 @@ export default function AudienceHome() {
     try {
       const list = await api<Film[]>("/api/films", { query: { cinemaId: cid ?? undefined, keyword: word || undefined } });
       setFilms(list);
+      setCategory("全部");
     } catch (err) {
       setError(err instanceof Error ? err.message : "影讯加载失败");
     } finally {
@@ -97,8 +99,23 @@ export default function AudienceHome() {
         {error ? <ErrorBox message={error} onRetry={() => load(cinemaId, keyword)} /> : null}
         {!loading && !error && films.length === 0 ? <Empty title="暂无正在上映的影片" hint="换个关键词或影城试试" /> : null}
 
+        {films.length > 0 ? (
+          <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
+            {["全部", ...Array.from(new Set(films.map((film) => film.category.split("/")[0])))].map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => setCategory(item)}
+                className={`min-h-9 shrink-0 rounded-full px-3 text-xs ${category === item ? "bg-brand text-white" : "bg-white text-muted"}`}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
         <div className="grid grid-cols-2 gap-3">
-          {films.map((film) => (
+          {films.filter((film) => category === "全部" || film.category.startsWith(category)).map((film) => (
             <Link key={film.filmId} href={`/audience/films/${film.filmId}`} className="overflow-hidden rounded-2xl bg-white shadow-sm">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={film.poster} alt={film.title} className="h-48 w-full object-cover" />

@@ -31,6 +31,7 @@ export default function MerchantDashboard() {
   const [qr, setQr] = useState("");
   const [rules, setRules] = useState<PricingRule[]>([]);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
+  const [auto, setAuto] = useState(true);
 
   const cinemaId = session?.cinemaId ?? 1;
 
@@ -52,6 +53,13 @@ export default function MerchantDashboard() {
   useEffect(() => {
     if (session) void load();
   }, [session, load]);
+
+  // 看板每 30 秒自动刷新，值班时不用手动点
+  useEffect(() => {
+    if (!auto || !session) return;
+    const timer = setInterval(() => void load(), 30_000);
+    return () => clearInterval(timer);
+  }, [auto, session, load]);
 
   async function saveRule(ruleId: number) {
     try {
@@ -81,6 +89,17 @@ export default function MerchantDashboard() {
 
       {data ? (
         <div className="space-y-4">
+          <div className="flex items-center justify-end gap-2 text-xs text-muted">
+            <span>30 秒自动刷新</span>
+            <button
+              type="button"
+              onClick={() => setAuto(!auto)}
+              className={`rounded-full px-3 py-1 ${auto ? "bg-brand text-white" : "bg-surface"}`}
+            >
+              {auto ? "已开启" : "已关闭"}
+            </button>
+          </div>
+
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Stat label="今日场次" value={data.todayScreenings} />
             <Stat label="售出座位" value={`${data.soldSeats}/${data.totalSeats}`} hint={`上座率 ${data.occupancy}%`} />

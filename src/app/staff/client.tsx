@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { api, day, when } from "@/lib/client";
+import { api, apiUpload, day, when } from "@/lib/client";
 import { H5Shell, H5Header } from "@/components/h5";
 import { Badge, Button, Card, Empty, ErrorBox, Loading, Stat, Toast } from "@/components/ui";
 
@@ -18,6 +18,7 @@ export default function StaffHome() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<Record<number, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -37,13 +38,24 @@ export default function StaffHome() {
     void load();
   }, [load]);
 
+  async function uploadImage(woId: number, file: File | undefined) {
+    if (!file) return;
+    try {
+      const result = await apiUpload(file);
+      setPhotos({ ...photos, [woId]: result.url });
+      setToast("照片已上传，提交时会一并带上");
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "上传失败");
+    }
+  }
+
   async function act(woId: number, action: "accept" | "submit") {
     try {
       if (action === "accept") {
         await api(`/api/staff/work-orders/${woId}/accept`, { method: "POST" });
         setToast("已接单");
       } else {
-        await api(`/api/staff/work-orders/${woId}/submit`, { method: "POST", body: JSON.stringify({ evidence: "现场处理完成，已拍照留存", score: 5 }) });
+        await api(`/api/staff/work-orders/${woId}/submit`, { method: "POST", body: JSON.stringify({ evidence: photos[woId] ?? "现场处理完成", score: 5 }) });
         setToast("已提交，等待主管复核");
       }
       void load();
@@ -81,10 +93,27 @@ export default function StaffHome() {
                       </div>
                       <Badge tone={order.woStatus}>{statusLabel[order.woStatus] ?? order.woStatus}</Badge>
                     </div>
-                    <div className="mt-2 flex gap-2">
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
                       {order.woStatus === 0 ? <Button onClick={() => act(order.woId, "accept")}>接单</Button> : null}
-                      {order.woStatus === 1 ? <Button onClick={() => act(order.woId, "submit")}>提交处理结果</Button> : null}
+                      {order.woStatus === 1 ? (
+                        <>
+                          <label className="cursor-pointer rounded-xl border border-line px-3 py-2 text-xs text-brand">
+                            上传照片
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(event) => uploadImage(order.woId, event.target.files?.[0])}
+                            />
+                          </label>
+                          <Button onClick={() => act(order.woId, "submit")}>提交处理结果</Button>
+                        </>
+                      ) : null}
                     </div>
+                    {photos[order.woId] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={photos[order.woId]} alt="处理证据" className="mt-2 h-16 w-24 rounded-lg object-cover" />
+                    ) : null}
                   </div>
                 ))}
               </div>

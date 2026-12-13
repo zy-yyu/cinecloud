@@ -123,3 +123,20 @@ export async function downloadCsv(path: string, fallbackName: string): Promise<v
   link.click();
   URL.revokeObjectURL(url);
 }
+
+/** 上传图片（multipart，自动带令牌） */
+export async function apiUpload(file: File): Promise<{ url: string; name: string }> {
+  const token = getToken();
+  const form = new FormData();
+  form.append("file", file);
+
+  const response = await fetch("/api/upload", {
+    method: "POST",
+    headers: token ? { "X-Token": token } : {},
+    body: form,
+  });
+  const body = (await response.json().catch(() => null)) as ApiBody<{ url: string; name: string }> | null;
+  if (!body) throw new ApiClientError(response.status, "上传失败");
+  if (body.code !== 0) throw new ApiClientError(body.code, body.message);
+  return body.data as { url: string; name: string };
+}
