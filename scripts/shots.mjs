@@ -81,6 +81,7 @@ await shoot("08-merchant-schedule", "/merchant/schedule", { width: 1440, height:
 await shoot("09-merchant-aftersale", "/merchant/aftersale", { width: 1440, height: 900, session: toSession(merchant) });
 await shoot("09b-merchant-films", "/merchant/films", { width: 1440, height: 900, session: toSession(merchant) });
 await shoot("09c-merchant-concession", "/merchant/concession", { width: 1440, height: 900, session: toSession(merchant) });
+await shoot("09d-merchant-work-orders", "/merchant/work-orders", { width: 1440, height: 900, session: toSession(merchant) });
 await shoot("10-admin-home", "/admin", { width: 1440, height: 900, session: toSession(admin) });
 await shoot("11-admin-analytics", "/admin/analytics", { width: 1440, height: 900, session: toSession(admin) });
 await shoot("12-admin-settlements", "/admin/settlements", { width: 1440, height: 900, session: toSession(admin) });

@@ -22,7 +22,12 @@ export function H5Shell({ children, nav = true }: { children: ReactNode; nav?: b
           {tabs.map((tab) => {
             const active = pathname === tab.href;
             return (
-              <Link key={tab.href} href={tab.href} className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-xs ${active ? "text-brand" : "text-muted"}`}>
+              <Link
+                key={tab.href}
+                href={tab.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-xs ${active ? "text-brand" : "text-muted"}`}
+              >
                 <span className="text-lg">{tab.icon}</span>
                 {tab.label}
               </Link>
@@ -38,8 +43,8 @@ export function H5Header({ title, back, extra }: { title: string; back?: string;
   return (
     <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-white/90 px-4 py-3 backdrop-blur">
       {back ? (
-        <Link href={back} className="flex size-8 items-center justify-center rounded-full bg-surface text-sm">
-          ←
+        <Link href={back} aria-label="返回" className="flex size-8 items-center justify-center rounded-full bg-surface text-sm">
+          <span aria-hidden="true">←</span>
         </Link>
       ) : null}
       <h1 className="flex-1 truncate text-base font-semibold">{title}</h1>

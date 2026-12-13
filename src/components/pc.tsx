@@ -35,6 +35,7 @@ export function PcShell({ title, items, children }: { title: string; items: NavI
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 className={`rounded-xl px-3 py-2.5 text-sm ${active ? "bg-brand-soft text-brand" : "text-muted hover:bg-surface"}`}
               >
                 {item.label}

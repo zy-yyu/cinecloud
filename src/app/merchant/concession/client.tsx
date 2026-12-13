@@ -24,6 +24,8 @@ export default function ConcessionPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [pickupCode, setPickupCode] = useState("");
+  const [pickupResult, setPickupResult] = useState<{ orderNo: string; items: { productName: string; quantity: number }[] } | null>(null);
 
   const load = useCallback(async () => {
     if (!cinemaId) return;
@@ -41,6 +43,20 @@ export default function ConcessionPage() {
   useEffect(() => {
     if (session) void load();
   }, [session, load]);
+
+  async function pickup() {
+    try {
+      const result = await api<{ orderNo: string; items: { productName: string; quantity: number }[] }>("/api/merchant/concession/pickup", {
+        method: "POST",
+        body: JSON.stringify({ code: pickupCode }),
+      });
+      setPickupResult(result);
+      setPickupCode("");
+    } catch (err) {
+      setPickupResult(null);
+      setToast(err instanceof Error ? err.message : "核销失败");
+    }
+  }
 
   async function restock(product: Product) {
     const quantity = Number(quantities[product.productId] ?? 0);
@@ -72,6 +88,32 @@ export default function ConcessionPage() {
             <Button variant="ghost" onClick={load}>刷新</Button>
           </div>
         </Card>
+
+        <Card className="flex flex-wrap items-center gap-3">
+          <div className="flex-1">
+            <h2 className="text-sm font-semibold">取货码核销</h2>
+            <p className="mt-1 text-xs text-muted">输入观众出示的 6 位取货码，24 小时内有效</p>
+          </div>
+          <input
+            className="w-32 rounded-xl border border-line px-3 py-2 text-center font-mono tracking-[0.3em]"
+            placeholder="000000"
+            maxLength={6}
+            value={pickupCode}
+            onChange={(event) => setPickupCode(event.target.value.replace(/\D/g, ""))}
+          />
+          <Button onClick={pickup} disabled={pickupCode.length !== 6}>核销</Button>
+        </Card>
+
+        {pickupResult ? (
+          <Card className="border-emerald-200 bg-emerald-50 text-sm">
+            <p className="font-semibold text-emerald-700">核销成功 · {pickupResult.orderNo}</p>
+            <ul className="mt-1 text-xs text-emerald-700">
+              {pickupResult.items.map((item, index) => (
+                <li key={index}>{item.productName} × {item.quantity}</li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
 
         {loading ? <Loading /> : null}
         {error ? <ErrorBox message={error} onRetry={load} /> : null}
