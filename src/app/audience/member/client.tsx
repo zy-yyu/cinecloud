@@ -148,6 +148,7 @@ export default function MemberPage() {
             <Card className="space-y-2">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-semibold">消息中心 {unread > 0 ? <span className="ml-1 rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] text-white">{unread}</span> : null}</p>
+                <Link href="/audience/messages" className="text-xs text-brand">查看全部</Link>
                 {unread > 0 ? <button type="button" className="text-xs text-brand" onClick={readAll}>全部已读</button> : null}
               </div>
               {messages.length === 0 ? <p className="text-xs text-muted">暂无消息</p> : null}

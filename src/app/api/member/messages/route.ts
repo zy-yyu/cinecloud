@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/api/auth";
 import { withApi, ok, badRequest } from "@/lib/api/result";
-import { readJson } from "@/lib/api/http";
+import { paging, readJson } from "@/lib/api/http";
 import { memberOf } from "@/lib/api/member";
 
 /** GET /api/member/messages —— 我的站内信（最近 20 条 + 未读数） */
@@ -11,12 +11,17 @@ export async function GET(req: NextRequest) {
     const payload = await requireRole(req, 1);
     const member = await memberOf(payload);
 
-    const [list, unread] = await Promise.all([
-      prisma.message.findMany({ where: { memberId: member.memberId }, orderBy: { createTime: "desc" }, take: 20 }),
+    const { pageNo, pageSize, skip, take } = paging(req, 20);
+    const [list, unread, total] = await Promise.all([
+      prisma.message.findMany({ where: { memberId: member.memberId }, orderBy: { createTime: "desc" }, skip, take }),
       prisma.message.count({ where: { memberId: member.memberId, readStatus: 0 } }),
+      prisma.message.count({ where: { memberId: member.memberId } }),
     ]);
 
     return ok({
+      total,
+      pageNo,
+      pageSize,
       unread,
       list: list.map((row) => ({ messageId: row.messageId, msgType: row.msgType, title: row.title, content: row.content, readStatus: row.readStatus, createTime: row.createTime })),
     });

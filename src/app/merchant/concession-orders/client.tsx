@@ -28,6 +28,8 @@ export default function ConcessionOrdersPage() {
   const session = useSessionGuard("/merchant/login", [2, 9]);
   const cinemaId = session?.cinemaId ?? 0;
   const [orders, setOrders] = useState<Order[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [pickup, setPickup] = useState<number | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -37,13 +39,15 @@ export default function ConcessionOrdersPage() {
     setLoading(true);
     setError(null);
     try {
-      setOrders(await api<Order[]>("/api/merchant/concession/orders", { query: { cinemaId, pickup } }));
+      const result = await api<{ total: number; list: Order[] }>("/api/merchant/concession/orders", { query: { cinemaId, pickup, pageNo: page, pageSize: 20 } });
+      setOrders(result.list);
+      setTotal(result.total);
     } catch (err) {
       setError(err instanceof Error ? err.message : "加载失败");
     } finally {
       setLoading(false);
     }
-  }, [cinemaId, pickup]);
+  }, [cinemaId, pickup, page]);
 
   useEffect(() => {
     if (session) void load();
@@ -74,7 +78,10 @@ export default function ConcessionOrdersPage() {
               <button
                 key={String(item.value)}
                 type="button"
-                onClick={() => setPickup(item.value)}
+                onClick={() => {
+                  setPickup(item.value);
+                  setPage(1);
+                }}
                 className={`min-h-9 rounded-xl px-3 text-xs ${pickup === item.value ? "bg-brand text-white" : "bg-surface text-muted"}`}
               >
                 {item.label}
@@ -125,6 +132,12 @@ export default function ConcessionOrdersPage() {
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            <div className="mt-3 flex items-center justify-end gap-2 text-xs">
+              <button type="button" className="text-muted disabled:opacity-40" disabled={page <= 1} onClick={() => setPage(page - 1)}>上一页</button>
+              <span className="text-muted">{page} / {Math.max(1, Math.ceil(total / 20))}</span>
+              <button type="button" className="text-muted disabled:opacity-40" disabled={page >= Math.ceil(total / 20)} onClick={() => setPage(page + 1)}>下一页</button>
             </div>
           </Card>
         ) : null}
