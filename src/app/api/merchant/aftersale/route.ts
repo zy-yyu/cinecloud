@@ -11,9 +11,18 @@ export async function GET(req: NextRequest) {
     const cinemaId = queryInt(req, "cinemaId");
     if (!cinemaId) throw badRequest("cinemaId 不能为空");
 
+    const from = req.nextUrl.searchParams.get("from")?.trim();
+    const to = req.nextUrl.searchParams.get("to")?.trim();
+    const range = from || to
+      ? {
+          ...(from ? { gte: new Date(`${from}T00:00:00`) } : {}),
+          ...(to ? { lte: new Date(`${to}T23:59:59`) } : {}),
+        }
+      : undefined;
+
     const orderIds = (await prisma.ticketOrder.findMany({ where: { cinemaId }, select: { orderId: true } })).map((row) => row.orderId);
-    const refunds = await prisma.refund.findMany({ where: { orderId: { in: orderIds } }, orderBy: { applyTime: "desc" } });
-    const changes = await prisma.changeOrder.findMany({ where: { orderId: { in: orderIds } } });
+    const refunds = await prisma.refund.findMany({ where: { orderId: { in: orderIds }, ...(range ? { applyTime: range } : {}) }, orderBy: { applyTime: "desc" } });
+    const changes = await prisma.changeOrder.findMany({ where: { orderId: { in: orderIds }, ...(range ? { applyTime: range } : {}) }, orderBy: { applyTime: "desc" } });
 
     const abnormal = new Map<string, number>();
     const since = new Date(Date.now() - 3600_000);
@@ -24,6 +33,8 @@ export async function GET(req: NextRequest) {
     }
 
     return ok({
+      from: from ?? null,
+      to: to ?? null,
       refundCount: refunds.length,
       refundFee: Math.round(refunds.reduce((sum, item) => sum + Number(item.refundFee ?? 0), 0) * 100) / 100,
       changeCount: changes.length,
@@ -38,6 +49,13 @@ export async function GET(req: NextRequest) {
         refundFee: Number(refund.refundFee ?? 0),
         refundAmount: Number(refund.refundAmount ?? 0),
         applyTime: refund.applyTime,
+      })),
+      changes: changes.map((change) => ({
+        changeId: change.changeId,
+        orderNo: change.orderNo,
+        fee: Number(change.priceDiff ?? 0),
+        status: change.changeStatus,
+        applyTime: change.applyTime,
       })),
     });
   });

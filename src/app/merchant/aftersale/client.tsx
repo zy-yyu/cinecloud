@@ -12,6 +12,7 @@ type Aftersale = {
   changeCount: number;
   abnormalAccounts: { orderNo: string; count: number }[];
   refunds: { refundId: number; auditStatus: number; refundNo: string; orderNo: string; hoursBefore: number; feeRate: number; refundFee: number; refundAmount: number; applyTime: string }[];
+  changes: { changeId: number; orderNo: string; fee: number; status: number; applyTime: string }[];
 };
 
 
@@ -19,6 +20,8 @@ export default function AftersalePage() {
   const session = useSessionGuard("/merchant/login", [2, 9]);
   const cinemaId = session?.cinemaId ?? 1;
   const [data, setData] = useState<Aftersale | null>(null);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,13 +29,13 @@ export default function AftersalePage() {
     setLoading(true);
     setError(null);
     try {
-      setData(await api<Aftersale>("/api/merchant/aftersale", { query: { cinemaId } }));
+      setData(await api<Aftersale>("/api/merchant/aftersale", { query: { cinemaId, from: from || undefined, to: to || undefined } }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "加载失败");
     } finally {
       setLoading(false);
     }
-  }, [cinemaId]);
+  }, [cinemaId, from, to]);
 
   useEffect(() => {
     if (session) void load();
@@ -52,6 +55,23 @@ export default function AftersalePage() {
       <div className="space-y-4">
         {loading ? <Loading /> : null}
         {error ? <ErrorBox message={error} onRetry={load} /> : null}
+
+        <Card className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-muted">时间范围</span>
+          <input type="date" className="min-h-9 rounded-xl border border-line px-2" value={from} onChange={(event) => setFrom(event.target.value)} />
+          <span className="text-muted">至</span>
+          <input type="date" className="min-h-9 rounded-xl border border-line px-2" value={to} onChange={(event) => setTo(event.target.value)} />
+          <button
+            type="button"
+            className="text-brand"
+            onClick={() => {
+              setFrom("");
+              setTo("");
+            }}
+          >
+            清空
+          </button>
+        </Card>
 
         {data ? (
           <>
@@ -87,6 +107,34 @@ export default function AftersalePage() {
                       </div>
                     </div>
                   ))}
+                </div>
+              </Card>
+            ) : null}
+
+            {data.changes.length > 0 ? (
+              <Card>
+                <h2 className="mb-3 text-sm font-semibold">改签明细</h2>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="text-muted">
+                      <tr>
+                        <th className="py-2">订单号</th>
+                        <th className="py-2">补差价</th>
+                        <th className="py-2">状态</th>
+                        <th className="py-2">申请时间</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.changes.map((change) => (
+                        <tr key={change.changeId} className="border-t border-line">
+                          <td className="py-2 font-mono">{change.orderNo}</td>
+                          <td className="py-2 font-mono">{change.fee < 0 ? `退 ¥${yuan(-change.fee)}` : `补 ¥${yuan(change.fee)}`}</td>
+                          <td className="py-2 text-muted">{change.status === 1 ? "已完成" : change.status}</td>
+                          <td className="py-2 text-muted">{when(change.applyTime)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </Card>
             ) : null}

@@ -40,6 +40,12 @@ export default function SeatPage() {
   const selectedSeats = useMemo(() => data?.seats.filter((seat) => selected.includes(seat.id)) ?? [], [data, selected]);
   const total = selectedSeats.reduce((sum, seat) => sum + seat.price, 0);
 
+  // 座位图刷新后（比如锁座冲突、他人下单）把已不可选的座位从选择里剔除，避免结算时被服务端拒绝
+  useEffect(() => {
+    if (!data) return;
+    setSelected((prev) => prev.filter((id) => data.seats.some((seat) => seat.id === id && seat.saleStatus === 0)));
+  }, [data]);
+
   function toggle(seat: Seat) {
     if (seat.saleStatus !== 0) return;
     if (selected.includes(seat.id)) {
