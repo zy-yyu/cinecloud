@@ -52,15 +52,16 @@ export async function GET(req: NextRequest) {
       where: { applyTime: { gte: new Date(Date.now() - 3600_000) } },
     });
 
-    // 最近 7 天票房（含今天），给看板画趋势线
+    // 最近 N 天票房（含今天），给看板画趋势线
+    const days = Math.min(30, Math.max(7, queryInt(req, "days") ?? 7));
     const weekStart = new Date(dayStart);
-    weekStart.setDate(weekStart.getDate() - 6);
+    weekStart.setDate(weekStart.getDate() - (days - 1));
     const weekOrders = await prisma.ticketOrder.findMany({
       where: { cinemaId, payStatus: 1, createTime: { gte: weekStart } },
       select: { createTime: true, payableAmount: true },
     });
     const weeklyMap = new Map<string, number>();
-    for (let i = 0; i < 7; i += 1) {
+    for (let i = 0; i < days; i += 1) {
       const d = new Date(weekStart);
       d.setDate(d.getDate() + i);
       weeklyMap.set(`${d.getMonth() + 1}/${d.getDate()}`, 0);
@@ -78,6 +79,7 @@ export async function GET(req: NextRequest) {
       occupancy: totalSeats === 0 ? 0 : Math.round((soldSeats / totalSeats) * 1000) / 10,
       boxOffice: Math.round(boxOffice * 100) / 100,
       weekly,
+      weeklyDays: days,
       pendingWorkOrders,
       overdueWorkOrders,
       abnormalOrders: abnormalRefunds,

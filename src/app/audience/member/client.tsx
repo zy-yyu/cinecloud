@@ -29,6 +29,9 @@ export default function MemberPage() {
   const [pwd, setPwd] = useState({ old: "", next: "", confirm: "" });
   const [messages, setMessages] = useState<{ messageId: number; msgType: number; title: string; content: string; readStatus: number; createTime: string }[]>([]);
   const [unread, setUnread] = useState(0);
+  const [pointLogs, setPointLogs] = useState<{ points: number; changeType: number; remark: string; createTime: string }[]>([]);
+  const [pointTotal, setPointTotal] = useState(0);
+  const [pointPage, setPointPage] = useState(1);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -39,6 +42,11 @@ export default function MemberPage() {
       const inbox = await api<{ unread: number; list: typeof messages }>("/api/member/messages");
       setMessages(inbox.list);
       setUnread(inbox.unread);
+      const points = await api<{ total: number; list: { points: number; changeType: number; remark: string; createTime: string }[] }>("/api/member/points/logs", {
+        query: { pageNo: 1, pageSize: 10 },
+      });
+      setPointLogs(points.list);
+      setPointTotal(points.total);
       setProfile({
         ...data,
         coupons: data.coupons.map((coupon) => ({
@@ -68,6 +76,19 @@ export default function MemberPage() {
       void load();
     } catch (err) {
       setToast(err instanceof Error ? err.message : "充值失败");
+    }
+  }
+
+  async function loadMorePoints() {
+    try {
+      const next = await api<{ total: number; list: { points: number; changeType: number; remark: string; createTime: string }[] }>("/api/member/points/logs", {
+        query: { pageNo: pointPage + 1, pageSize: 10 },
+      });
+      setPointLogs([...pointLogs, ...next.list]);
+      setPointTotal(next.total);
+      setPointPage(pointPage + 1);
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "加载失败");
     }
   }
 
@@ -231,13 +252,18 @@ export default function MemberPage() {
             <Card>
               <p className="text-sm font-semibold">积分流水</p>
               <div className="mt-2 space-y-2">
-                {profile.pointLogs.length === 0 ? <p className="text-xs text-muted">暂无流水</p> : null}
-                {profile.pointLogs.map((log, index) => (
+                {pointLogs.length === 0 ? <p className="text-xs text-muted">暂无流水</p> : null}
+                {pointLogs.map((log, index) => (
                   <div key={index} className="flex items-center justify-between text-xs">
                     <span className="text-muted">{log.remark} · {when(log.createTime)}</span>
                     <span className={log.points > 0 ? "text-emerald-600" : "text-rose-600"}>{log.points > 0 ? "+" : ""}{log.points}</span>
                   </div>
                 ))}
+                {pointLogs.length < pointTotal ? (
+                  <button type="button" className="w-full text-center text-xs text-brand" onClick={loadMorePoints}>
+                    加载更多（{pointLogs.length}/{pointTotal}）
+                  </button>
+                ) : null}
               </div>
             </Card>
 

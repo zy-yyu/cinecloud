@@ -15,6 +15,7 @@ type Dashboard = {
   occupancy: number;
   boxOffice: number;
   weekly: { date: string; amount: number }[];
+  weeklyDays: number;
   pendingWorkOrders: number;
   overdueWorkOrders: number;
   abnormalOrders: number;
@@ -28,6 +29,7 @@ type Dashboard = {
 export default function MerchantDashboard() {
   const session = useSessionGuard("/merchant/login", [2, 9]);
   const [data, setData] = useState<Dashboard | null>(null);
+  const [rangeDays, setRangeDays] = useState(7);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -42,7 +44,7 @@ export default function MerchantDashboard() {
     setLoading(true);
     setError(null);
     try {
-      setData(await api<Dashboard>("/api/merchant/dashboard", { query: { cinemaId } }));
+      setData(await api<Dashboard>("/api/merchant/dashboard", { query: { cinemaId, days: rangeDays } }));
       const list = await api<PricingRule[]>("/api/merchant/pricing", { query: { cinemaId } });
       setRules(list);
       setDrafts(Object.fromEntries(list.map((rule) => [rule.ruleId, String(rule.coefficient)])));
@@ -51,7 +53,7 @@ export default function MerchantDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [cinemaId]);
+  }, [cinemaId, rangeDays]);
 
   useEffect(() => {
     if (session) void load();
@@ -117,8 +119,20 @@ export default function MerchantDashboard() {
           </div>
 
           <Card>
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-sm font-semibold">近 7 日票房</h2>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold">近 {data.weeklyDays} 日票房</h2>
+                {[7, 14, 30].map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setRangeDays(value)}
+                    className={`min-h-7 rounded-lg px-2 text-[11px] ${rangeDays === value ? "bg-brand text-white" : "bg-surface text-muted"}`}
+                  >
+                    {value} 天
+                  </button>
+                ))}
+              </div>
               <span className="font-mono text-sm text-brand">¥{yuan(data.weekly.reduce((sum, row) => sum + row.amount, 0))}</span>
             </div>
             <Sparkline points={data.weekly.map((row) => row.amount)} className="h-16" />
