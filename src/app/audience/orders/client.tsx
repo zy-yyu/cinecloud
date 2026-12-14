@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, when, yuan } from "@/lib/client";
 import { H5Shell, H5Header } from "@/components/h5";
-import { Badge, Empty, ErrorBox, Loading, Toast } from "@/components/ui";
+import { Badge, Button, Empty, ErrorBox, Loading, RateStars, Toast } from "@/components/ui";
 
 type OrderRow = {
   order: { orderNo: string; orderStatus: number; payableAmount: number; createTime: string; lockExpireTime: string | null };
@@ -15,6 +15,8 @@ type OrderRow = {
   startTime: string;
   versionName: string;
   filmId: number;
+  verified: boolean;
+  hasReview: boolean;
 };
 
 function lockRemain(expire: string | null, now: number) {
@@ -42,6 +44,9 @@ export default function OrdersPage() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [now, setNow] = useState(0);
+  const [reviewing, setReviewing] = useState<OrderRow | null>(null);
+  const [reviewForm, setReviewForm] = useState({ filmScore: 5, serviceScore: 0, content: "" });
+  const [reviewBusy, setReviewBusy] = useState(false);
   const router = useRouter();
   const refreshedOrders = useRef<Set<string>>(new Set());
 
@@ -141,17 +146,22 @@ export default function OrdersPage() {
                   <span className="ml-2 text-brand">去支付 →</span>
                 </p>
               ) : null}
-              {row.order.orderStatus !== 0 && row.filmId ? (
-                <button
-                  type="button"
-                  className="mt-1 text-xs text-brand"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    router.push(`/audience/films/${row.filmId}`);
-                  }}
-                >
-                  再看一次 →
-                </button>
+              {row.order.orderStatus === 2 && row.verified ? (
+                row.hasReview ? (
+                  <p className="mt-1 text-xs text-muted">已评价</p>
+                ) : (
+                  <button
+                    type="button"
+                    className="mt-1 text-xs text-brand"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      setReviewForm({ filmScore: 5, serviceScore: 0, content: "" });
+                      setReviewing(row);
+                    }}
+                  >
+                    去评价
+                  </button>
+                )
               ) : null}
               {row.order.orderStatus !== 0 && row.filmId ? (
                 <button
@@ -181,6 +191,66 @@ export default function OrdersPage() {
           </Link>
         ))}
       </div>
+
+      {reviewing ? (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-4">
+            <p className="text-sm font-semibold">评价「{reviewing.filmTitle}」</p>
+            <p className="mt-1 text-xs text-muted">订单 {reviewing.order.orderNo}</p>
+
+            <div className="mt-3">
+              <p className="text-xs text-muted">影片评分（必填）</p>
+              <RateStars size="lg" value={reviewForm.filmScore} onChange={(score) => setReviewForm({ ...reviewForm, filmScore: score })} />
+            </div>
+
+            <div className="mt-2">
+              <p className="text-xs text-muted">服务评分（可选）</p>
+              <RateStars value={reviewForm.serviceScore} onChange={(score) => setReviewForm({ ...reviewForm, serviceScore: score })} />
+            </div>
+
+            <textarea
+              className="mt-3 min-h-20 w-full rounded-xl border border-line px-3 py-2 text-sm"
+              placeholder="说说观影体验（选填，最多 500 字）"
+              maxLength={500}
+              value={reviewForm.content}
+              onChange={(event) => setReviewForm({ ...reviewForm, content: event.target.value })}
+            />
+
+            <div className="mt-3 flex gap-2">
+              <Button variant="ghost" className="flex-1" onClick={() => setReviewing(null)} disabled={reviewBusy}>
+                取消
+              </Button>
+              <Button
+                className="flex-1"
+                disabled={reviewBusy}
+                onClick={async () => {
+                  setReviewBusy(true);
+                  try {
+                    await api("/api/member/reviews", {
+                      method: "POST",
+                      body: JSON.stringify({
+                        orderNo: reviewing.order.orderNo,
+                        filmScore: reviewForm.filmScore,
+                        serviceScore: reviewForm.serviceScore || undefined,
+                        content: reviewForm.content || undefined,
+                      }),
+                    });
+                    setRows((current) => current.map((row) => (row.order.orderNo === reviewing.order.orderNo ? { ...row, hasReview: true } : row)));
+                    setToast("评价已提交，感谢反馈");
+                    setReviewing(null);
+                  } catch (err) {
+                    setToast(err instanceof Error ? err.message : "评价提交失败");
+                  } finally {
+                    setReviewBusy(false);
+                  }
+                }}
+              >
+                {reviewBusy ? "提交中…" : "提交评价"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <Toast message={toast} />
     </H5Shell>

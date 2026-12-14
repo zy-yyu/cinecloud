@@ -239,6 +239,58 @@ async function main() {
     });
   }
 
+  // 兜底：保证「今天」至少 2 场未开场，傍晚或晚上跑种子也能演示排片与看板
+  {
+    const now = new Date();
+    const endOfDay = new Date(now);
+    endOfDay.setHours(23, 59, 59, 999);
+    const futureToday = screeningIds.filter((row) => row.startTime > now && row.startTime <= endOfDay).length;
+    const needed = Math.max(0, 2 - futureToday);
+
+    for (let i = 0; i < needed; i += 1) {
+      const start = new Date(now.getTime() + (i + 1) * 2 * 3600_000);
+      if (start > endOfDay) break;
+
+      const hall = halls[i % halls.length];
+      const film = screeningFilms[i % screeningFilms.length];
+      const basePrice = hall === halls[2] ? 68 : hall === halls[0] ? 58 : 45;
+      const end = new Date(start.getTime() + ((film.duration ?? 120) + 15) * 60_000);
+
+      const screening = await prisma.screening.create({
+        data: {
+          hallId: hall.hallId,
+          cinemaId: hall.cinemaId,
+          filmId: film.filmId,
+          versionName: "2D",
+          language: "国语",
+          startTime: start,
+          endTime: end,
+          basePrice,
+          totalSeat: hall.rowCount * hall.colCount,
+          soldCount: 0,
+          status: 1,
+        },
+      });
+      screeningIds.push({ screeningId: screening.screeningId, startTime: start, endTime: end, basePrice, cinemaId: hall.cinemaId, hallId: hall.hallId, filmId: film.filmId });
+
+      const seats = await prisma.hallSeat.findMany({ where: { hallId: hall.hallId } });
+      await prisma.screeningSeat.createMany({
+        data: seats.map((seat) => {
+          const coeff = seat.seatType === 3 ? 1.2 : seat.seatType === 2 ? 1.1 : 1;
+          return {
+            screeningId: screening.screeningId,
+            seatId: seat.seatId,
+            seatNo: seat.seatNo,
+            seatType: seat.seatType ?? 1,
+            price: Math.round(basePrice * coeff * 100) / 100,
+            saleStatus: 0,
+            version: 0,
+          };
+        }),
+      });
+    }
+  }
+
   // ---------- 历史订单（近 7 天，已支付） ----------
   const allSeats = await prisma.screeningSeat.findMany({ where: { saleStatus: 0 } });
   const byScreening = new Map<number, typeof allSeats>();
@@ -507,6 +559,28 @@ async function main() {
       data: [
         { productId: product.productId, changeType: 2, quantity: -1, stockAfter: product.stock ?? 0, bizNo: pending.orderNo, createTime: dayOffset(0) },
       ],
+    });
+  }
+
+  // 评价样例：给已出票订单补两条评价，影片详情页有内容可看
+  const reviewOrders = await prisma.ticketOrder.findMany({
+    where: { memberId: member1.memberId, orderStatus: 2 },
+    include: { screening: true },
+    orderBy: { createTime: "desc" },
+    take: 2,
+  });
+  for (const [index, order] of reviewOrders.entries()) {
+    await prisma.review.create({
+      data: {
+        memberId: member1.memberId,
+        orderNo: order.orderNo,
+        filmId: order.screening?.filmId ?? null,
+        filmScore: index === 0 ? 5 : 4,
+        serviceScore: index === 0 ? 5 : 4,
+        content: index === 0 ? "画面很赞，座椅也舒服。" : "整体不错，散场指引还可以再清楚些。",
+        auditStatus: 1,
+        createTime: dayOffset(-index, 20),
+      },
     });
   }
 

@@ -48,3 +48,7 @@ next-env.d.ts
 !.env.example
 
 /src/generated/prisma
+
+# 开发期临时脚本（根目录下划线开头）
+/_*.mjs
+/_*.ts

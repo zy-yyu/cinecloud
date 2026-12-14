@@ -361,6 +361,7 @@ model Review {
   content String? @db.VarChar(500) @map("content")
   auditStatus Int? @default(0) @map("audit_status")
   createTime DateTime? @default(now()) @map("create_time")
+  @@unique([orderNo, memberId], name: "uk_review_order_member")
   @@map("biz_review")
 }
 

@@ -139,6 +139,45 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
   );
 }
 
+export function RateStars({
+  value,
+  onChange,
+  size = "sm",
+}: {
+  value: number;
+  onChange?: (next: number) => void;
+  size?: "sm" | "lg";
+}) {
+  const starClass = size === "lg" ? "text-2xl" : "text-base";
+  return (
+    <div className="flex items-center gap-0.5" role={onChange ? "radiogroup" : undefined} aria-label={onChange ? "评分" : undefined}>
+      {[1, 2, 3, 4, 5].map((score) => {
+        const active = score <= value;
+        if (!onChange) {
+          return (
+            <span key={score} aria-hidden className={`${starClass} ${active ? "text-amber-500" : "text-line"}`}>
+              ★
+            </span>
+          );
+        }
+        return (
+          <button
+            key={score}
+            type="button"
+            aria-label={`${score} 星`}
+            aria-checked={value === score}
+            role="radio"
+            onClick={() => onChange(score)}
+            className={`${starClass} min-h-8 min-w-8 ${active ? "text-amber-500" : "text-line"}`}
+          >
+            ★
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function Toast({
   message,
   tone = "success",

@@ -55,7 +55,7 @@ async function findScreening(minHoursAhead, date) {
       if (hours >= minHoursAhead) {
         const map = await call(`/api/screenings/${item.screeningId}/seats`);
         const free = map.data.seats.filter((s) => s.saleStatus === 0);
-        if (free.length >= 2) return { screening: item, seats: free };
+        if (free.length >= 2) return { screening: item, seats: free, filmId: film.filmId };
       }
     }
   }
@@ -165,7 +165,7 @@ check("T26", "≥12 小时退票免手续费", refundPreview.code === 0 && refun
 const refund = await call("/api/after-sale/refund", { method: "POST", token: audience.token, body: { orderNo: buyFuture.orderNo, reason: "行程变化" } });
 check("T27a", "退票生成退票单", refund.code === 0, `${refund.data?.refundNo} 实退 ¥${refund.data?.refundAmount}`);
 const refundAgain = await call("/api/after-sale/refund", { method: "POST", token: audience.token, body: { orderNo: buyFuture.orderNo, reason: "重复提交" } });
-check("T54", "已退款订单重复退票被拒绝", refundAgain.code === 400, refundAgain.message);
+check("T64", "已退款订单重复退票被拒绝", refundAgain.code === 400, refundAgain.message);
 
 if (buyNow?.orderNo) {
   const lowTier = await call("/api/after-sale/refund/preview", { token: audience.token, query: { orderNo: buyNow.orderNo } });
@@ -201,6 +201,73 @@ for (let i = 0; i < 10; i += 1) {
 const poor = await call("/api/member/points/exchange", { method: "POST", token: audience.token, body: { points: 100 } });
 check("T35", "积分不足被拒绝", poor.code === 400, poor.message);
 
+
+console.log("== M4 评价模块 ==");
+const fakeOrderNo = "TK00000000000000000";
+const unverifiedOrder = await buy(future.screening, future.seats.slice(6, 7));
+const notVerified = unverifiedOrder.orderNo
+  ? await call("/api/member/reviews", { method: "POST", token: audience.token, body: { orderNo: unverifiedOrder.orderNo, filmScore: 5 } })
+  : null;
+check("T46", "未核验订单提交评价被拒绝", notVerified?.code === 400 && String(notVerified.message).includes("观影完成后"), notVerified?.message);
+
+let reviewedFilmId = null;
+if (buyNow?.orderNo) {
+  reviewedFilmId = windowNow?.filmId ?? null;
+  const submit = await call("/api/member/reviews", { method: "POST", token: audience.token, body: { orderNo: buyNow.orderNo, filmScore: 5, serviceScore: 4, content: "  画面很赞，座椅也舒服  " } });
+  check("T47", "已核验订单提交评价成功", submit.code === 0 && submit.data?.reviewId > 0 && submit.data?.auditStatus === 1, `reviewId=${submit.data?.reviewId}`);
+
+  const again = await call("/api/member/reviews", { method: "POST", token: audience.token, body: { orderNo: buyNow.orderNo, filmScore: 5 } });
+  check("T48", "同一订单重复评价被拒绝", again.code === 400 && String(again.message).includes("已评价"), again.message);
+}
+
+const otherOrder = await call("/api/member/reviews", { method: "POST", token: audience.token, body: { orderNo: fakeOrderNo, filmScore: 5 } });
+check("T49", "不存在/他人订单返回 404", otherOrder.code === 404, otherOrder.message);
+
+const scoreZero = await call("/api/member/reviews", { method: "POST", token: audience.token, body: { orderNo: fakeOrderNo, filmScore: 0 } });
+const scoreSix = await call("/api/member/reviews", { method: "POST", token: audience.token, body: { orderNo: fakeOrderNo, filmScore: 6 } });
+check("T50", "评分越界被拒绝", scoreZero.code === 400 && scoreSix.code === 400 && String(scoreSix.message).includes("1 到 5"), scoreSix.message);
+
+const longContent = "好".repeat(501);
+const tooLong = await call("/api/member/reviews", { method: "POST", token: audience.token, body: { orderNo: fakeOrderNo, filmScore: 5, content: longContent } });
+check("T51", "评价内容超过 500 字被拒绝", tooLong.code === 400 && String(tooLong.message).includes("500"), tooLong.message);
+
+const publicReviews = reviewedFilmId ? await call(`/api/films/${reviewedFilmId}/reviews`) : null;
+check("T52", "匿名读取评价与平均分", publicReviews?.code === 0 && publicReviews.data.summary.count >= 1 && publicReviews.data.list.length >= 1, `平均 ${publicReviews?.data?.summary?.avgFilmScore} 分`);
+
+let emptyReviews = null;
+for (const film of films.data) {
+  const probe = await call(`/api/films/${film.filmId}/reviews`);
+  if (probe.code === 0 && probe.data.summary.count === 0) {
+    emptyReviews = probe;
+    break;
+  }
+}
+check("T53", "无评价影片返回 count 0", Boolean(emptyReviews) && emptyReviews.data.list.length === 0);
+
+const masked = (publicReviews?.data?.list ?? []).every((row) => row.nickname === "匿名观众" || row.nickname.includes("*"));
+const hasMasked = (publicReviews?.data?.list ?? []).some((row) => row.nickname.includes("*"));
+check("T54", "昵称脱敏", masked && hasMasked, (publicReviews?.data?.list ?? []).map((row) => row.nickname).join("、"));
+
+let concurrentOk = false;
+let concurrentDetail = "没有可用场次";
+if (windowNow) {
+  const second = await buy(windowNow.screening, windowNow.seats.slice(3, 4));
+  if (second.orderNo) {
+    const secondTickets = await call(`/api/tickets/by-order/${second.orderNo}`, { token: audience.token });
+    const verified = await call("/api/gate/verify", { method: "POST", body: { qrContent: secondTickets.data[0].qrContent, deviceSn: "GATE-HD-01" } });
+    const payload = { orderNo: second.orderNo, filmScore: 4, content: "并发评价" };
+    const [first, another] = await Promise.all([
+      call("/api/member/reviews", { method: "POST", token: audience.token, body: payload }),
+      call("/api/member/reviews", { method: "POST", token: audience.token, body: payload }),
+    ]);
+    const success = [first, another].filter((row) => row.code === 0).length;
+    const rejected = [first, another].filter((row) => row.code === 400).length;
+    concurrentOk = verified.code === 0 && success === 1 && rejected === 1;
+    concurrentDetail = `成功 ${success} / 拒绝 ${rejected}`;
+  }
+}
+check("T55", "并发提交同一订单只成功一次", concurrentOk, concurrentDetail);
+
 console.log("== M4/M5 卖品 ==");
 const products = await call("/api/concession/products", { query: { cinemaId } });
 const low = products.data.find((p) => p.stock < 10);
@@ -212,10 +279,10 @@ if (low) {
 
   const pickup = await call("/api/merchant/concession/pickup", { method: "POST", token: merchant.token, body: { code: ok2.data.pickupCode } });
   const pickupAgain = await call("/api/merchant/concession/pickup", { method: "POST", token: merchant.token, body: { code: ok2.data.pickupCode } });
-  check("T52", "取货码核销成功且不可重复核销", pickup.code === 0 && pickupAgain.code === 400);
+  check("T62", "取货码核销成功且不可重复核销", pickup.code === 0 && pickupAgain.code === 400);
 
   const refundPicked = await call(`/api/merchant/concession/orders/${ok2.data.coId}/refund`, { method: "POST", token: merchant.token });
-  check("T53", "已取货的卖品订单不能退款", refundPicked.code === 400, refundPicked.message);
+  check("T63", "已取货的卖品订单不能退款", refundPicked.code === 400, refundPicked.message);
 }
 
 console.log("== M5 运营端与后台 ==");
@@ -262,9 +329,9 @@ if (cancelTarget) {
   const repeat = await call(`/api/merchant/screenings/${cancelTarget.screeningId}/cancel`, { method: "POST", token: merchant.token });
   const seatsAfter = await call(`/api/screenings/${cancelTarget.screeningId}/seats`);
   const soldLeft = seatsAfter.data.seats.filter((seat) => seat.saleStatus === 2).length;
-  check("T46", "取消场次全额退票并释放座位", cancel.code === 0 && soldLeft === 0 && repeat.code === 400, `退 ${cancel.data?.refunded} 笔 / ¥${cancel.data?.refundAmount}`);
+  check("T57", "取消场次全额退票并释放座位", cancel.code === 0 && soldLeft === 0 && repeat.code === 400, `退 ${cancel.data?.refunded} 笔 / ¥${cancel.data?.refundAmount}`);
 } else {
-  check("T46", "取消场次", false, "明天没有可取消的场次");
+  check("T57", "取消场次", false, "明天没有可取消的场次");
 }
 
 console.log("== 场次改价（运营） ==");
@@ -279,13 +346,13 @@ if (priceRows[0]) {
   const soldAfter = after.data.seats.find((seat) => seat.id === soldSeat?.id);
   const freeAfter = after.data.seats.find((seat) => seat.id === freeSeat?.id);
   check(
-    "T47",
+    "T58",
     "改价只影响未售座位",
     change.code === 0 && soldAfter?.price === soldSeat?.price && freeAfter?.price !== freeSeat?.price,
     `已售 ${soldSeat?.price} → ${soldAfter?.price}，未售 ${freeSeat?.price} → ${freeAfter?.price}`,
   );
 } else {
-  check("T47", "改价", false, "没有可改价的场次");
+  check("T58", "改价", false, "没有可改价的场次");
 }
 
 console.log("== M6 员工端 ==");
@@ -304,8 +371,8 @@ if (pending) {
   const passReview = await call(`/api/staff/work-orders/${pending.woId}/review`, { method: "POST", token: merchant.token, body: { pass: true } });
   const woList = await call("/api/merchant/work-orders", { token: merchant.token, query: { cinemaId: merchant.cinemaId } });
   const closed = (woList.data.list ?? []).find((row) => row.woId === pending.woId);
-  check("T48", "重新提交并复核通过后工单闭环", resubmit.code === 0 && passReview.code === 0 && closed?.woStatus === 4);
-  check("T49", "闭环工单有处理时长", typeof closed?.durationHours === "number" && closed.durationHours >= 0);
+  check("T59", "重新提交并复核通过后工单闭环", resubmit.code === 0 && passReview.code === 0 && closed?.woStatus === 4);
+  check("T60", "闭环工单有处理时长", typeof closed?.durationHours === "number" && closed.durationHours >= 0);
 } else {
   check("T43", "接单", false, "没有待接单工单");
 }
@@ -317,9 +384,9 @@ if (snackProducts.data?.length > 0) {
   const restock = await call(`/api/merchant/concession/products/${product.productId}/restock`, { method: "POST", token: merchant.token, body: { quantity: 5 } });
   const stockLogs = await call("/api/merchant/concession/stock-logs", { token: merchant.token, query: { cinemaId: merchant.cinemaId, productId: product.productId } });
   const latest = stockLogs.data?.list?.[0];
-  check("T50", "补货写入库存流水", restock.code === 0 && latest?.changeType === 1 && latest?.quantity === 5 && latest?.productName === product.name);
+  check("T61", "补货写入库存流水", restock.code === 0 && latest?.changeType === 1 && latest?.quantity === 5 && latest?.productName === product.name);
 } else {
-  check("T50", "补货写入库存流水", false, "没有卖品");
+  check("T61", "补货写入库存流水", false, "没有卖品");
 }
 
 const beforeBalance = await call("/api/member/profile", { token: audience.token });
@@ -327,16 +394,21 @@ const recharge = await call("/api/member/recharge", { method: "POST", token: aud
 const balanceLogs = await call("/api/member/balance-logs", { token: audience.token, query: { pageNo: 1, pageSize: 1 } });
 const latestBalance = balanceLogs.data?.list?.[0];
 check(
-  "T51",
+  "T69",
   "充值写入储值流水",
   recharge.code === 0 && latestBalance?.amount === 50 && latestBalance?.remark === "账户充值" && recharge.data.balance === Number(beforeBalance.data.member.balance) + 50,
 );
 
 const negativeRecharge = await call("/api/member/recharge", { method: "POST", token: audience.token, body: { amount: -10 } });
-check("T55", "负数充值被拒绝", negativeRecharge.code === 400, negativeRecharge.message);
+check("T65", "负数充值被拒绝", negativeRecharge.code === 400, negativeRecharge.message);
+
+const inbox = await call("/api/member/messages", { token: audience.token });
+const readAll = await call("/api/member/messages", { method: "POST", token: audience.token, body: {} });
+const afterRead = await call("/api/member/messages", { token: audience.token });
+check("T68", "消息中心未读与全部已读", inbox.code === 0 && inbox.data.unread >= 1 && readAll.code === 0 && afterRead.data.unread === 0, `未读 ${inbox.data?.unread} → ${afterRead.data?.unread}`);
 
 const hugeRecharge = await call("/api/member/recharge", { method: "POST", token: audience.token, body: { amount: 999999 } });
-check("T56", "超额充值被拒绝", hugeRecharge.code === 400, hugeRecharge.message);
+check("T66", "超额充值被拒绝", hugeRecharge.code === 400, hugeRecharge.message);
 
 console.log(`\n结果：${pass} 通过 / ${failed.length} 失败`);
 if (failed.length > 0) console.log("未通过：", failed.join(", "));

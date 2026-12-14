@@ -5,9 +5,12 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { api, getSession, when, yuan } from "@/lib/client";
 import { H5Shell, H5Header } from "@/components/h5";
-import { Empty, ErrorBox, Loading } from "@/components/ui";
+import { Empty, ErrorBox, Loading, RateStars } from "@/components/ui";
 
 type Film = { filmId: number; title: string; poster: string; category: string; duration: number; score: number; director: string; actors: string; synopsis: string; releaseDate: string | null; wantCount: number; versions: { versionName: string; language: string }[] };
+type Review = { reviewId: number; nickname: string; filmScore: number; serviceScore: number | null; content: string | null; createTime: string };
+type ReviewData = { summary: { avgFilmScore: number; avgServiceScore: number; count: number }; list: Review[] };
+
 type Screening = { screeningId: number; startTime: string; endTime: string; versionName: string; basePrice: number; totalSeat: number; soldCount: number; remain: number; cinemaId: number; hallId: number; hallName: string };
 
 const dayOptions = Array.from({ length: 4 }, (_, index) => {
@@ -32,6 +35,8 @@ export default function FilmDetailPage() {
   const [upcoming, setUpcoming] = useState(false);
   const [wanted, setWanted] = useState(false);
   const [wantCount, setWantCount] = useState(0);
+  const [reviewData, setReviewData] = useState<ReviewData | null>(null);
+  const [showAllReviews, setShowAllReviews] = useState(false);
 
   const loadScreenings = useCallback(async (day: string) => {
     setLoading(true);
@@ -45,6 +50,12 @@ export default function FilmDetailPage() {
     } finally {
       setLoading(false);
     }
+  }, [filmId]);
+
+  useEffect(() => {
+    api<ReviewData>(`/api/films/${filmId}/reviews`)
+      .then(setReviewData)
+      .catch(() => setReviewData(null));
   }, [filmId]);
 
   useEffect(() => {
@@ -96,6 +107,43 @@ export default function FilmDetailPage() {
       ) : null}
 
       {film ? <p className="px-4 py-3 text-sm leading-6 text-muted">{film.synopsis}</p> : null}
+
+      {reviewData ? (
+        <div className="px-4 pb-3">
+          <div className="rounded-2xl bg-white p-4 shadow-sm">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold">观众评价</p>
+              {reviewData.summary.count > 0 ? (
+                <p className="text-xs text-muted">
+                  {reviewData.summary.avgFilmScore.toFixed(1)} 分 · {reviewData.summary.count} 条评价
+                </p>
+              ) : null}
+            </div>
+
+            {reviewData.list.length === 0 ? (
+              <p className="mt-3 text-xs text-muted">暂无评价，观影后可在订单里评价</p>
+            ) : (
+              <div className="mt-3 space-y-3">
+                {(showAllReviews ? reviewData.list : reviewData.list.slice(0, 5)).map((review) => (
+                  <div key={review.reviewId} className="border-b border-line pb-2 last:border-0 last:pb-0">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-muted">{review.nickname}</span>
+                      <RateStars value={review.filmScore ?? 0} />
+                    </div>
+                    {review.content ? <p className="mt-1 text-sm leading-6">{review.content}</p> : null}
+                    <p className="mt-1 text-[11px] text-muted">{review.createTime}</p>
+                  </div>
+                ))}
+                {reviewData.list.length > 5 ? (
+                  <button type="button" className="text-xs text-brand" onClick={() => setShowAllReviews(!showAllReviews)}>
+                    {showAllReviews ? "收起" : `查看全部 ${reviewData.list.length} 条`}
+                  </button>
+                ) : null}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
 
       {film ? (
         <div className="px-4 pb-3">

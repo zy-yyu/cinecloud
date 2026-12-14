@@ -122,6 +122,25 @@ export async function GET(req: NextRequest) {
       include: { screening: { include: { film: true } } },
     });
 
+    const verifiedOrders = new Set(
+      (
+        await prisma.ticket.findMany({
+          where: { orderId: { in: list.map((row) => row.orderId) }, ticketStatus: 1 },
+          select: { orderId: true },
+          distinct: ["orderId"],
+        })
+      ).map((row) => row.orderId),
+    );
+
+    const reviewedOrders = new Set(
+      (
+        await prisma.review.findMany({
+          where: { memberId: member.memberId, orderNo: { in: list.map((order) => order.orderNo) } },
+          select: { orderNo: true },
+        })
+      ).map((row) => row.orderNo),
+    );
+
     const pendingRefunds = new Set(
       (
         await prisma.refund.findMany({
@@ -142,6 +161,8 @@ export async function GET(req: NextRequest) {
           lockExpireTime: order.lockExpireTime,
         },
         pendingRefund: pendingRefunds.has(order.orderId),
+        verified: verifiedOrders.has(order.orderId),
+        hasReview: reviewedOrders.has(order.orderNo),
         filmId: order.screening?.filmId ?? 0,
         filmTitle: order.screening?.film.title ?? "",
         poster: order.screening?.film.poster ?? "",
