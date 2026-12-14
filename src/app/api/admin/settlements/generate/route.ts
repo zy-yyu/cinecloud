@@ -16,25 +16,27 @@ export async function POST(req: NextRequest) {
     const cinema = await prisma.cinema.findUnique({ where: { cinemaId } });
     if (!cinema) throw notFound("影城不存在");
 
-    const start = new Date(`${body.periodStart}T00:00:00`);
-    const end = new Date(`${body.periodEnd}T23:59:59`);
+    // 结算周期按 UTC 零点写入 date 列，避免本地时区把 period_start 减一天
+    const periodStartDate = new Date(`${body.periodStart}T00:00:00.000Z`);
+    const periodEndDate = new Date(`${body.periodEnd}T00:00:00.000Z`);
+    // 票房统计仍用本地日界窗口（业务口径不变）
+    const rangeStart = new Date(`${body.periodStart}T00:00:00`);
+    const rangeEnd = new Date(`${body.periodEnd}T23:59:59`);
 
-    // 同一影城 + 同一周期只能有一张结算单；周期列是 date 类型，用 ISO 日期比较以避开时区差异
-    const periodStartKey = start.toISOString().slice(0, 10);
-    const periodEndKey = end.toISOString().slice(0, 10);
+    // 同一影城 + 同一周期只能有一张结算单：直接用请求日期字符串与 date 列比较
     const existing = (
       await prisma.settlement.findMany({ where: { cinemaId }, select: { setlId: true, periodStart: true, periodEnd: true } })
     ).find(
       (row) =>
-        row.periodStart?.toISOString().slice(0, 10) === periodStartKey &&
-        row.periodEnd?.toISOString().slice(0, 10) === periodEndKey,
+        row.periodStart?.toISOString().slice(0, 10) === body.periodStart &&
+        row.periodEnd?.toISOString().slice(0, 10) === body.periodEnd,
     );
     if (existing) {
       throw badRequest(`${cinema.name} 在 ${body.periodStart} 至 ${body.periodEnd} 已生成结算单（#${existing.setlId}），不能重复生成`);
     }
 
     const orders = await prisma.ticketOrder.findMany({
-      where: { cinemaId, payStatus: 1, orderStatus: 2, createTime: { gte: start, lte: end } },
+      where: { cinemaId, payStatus: 1, orderStatus: 2, createTime: { gte: rangeStart, lte: rangeEnd } },
       select: { payableAmount: true },
     });
     const boxOffice = orders.reduce((sum, order) => sum + Number(order.payableAmount), 0);
@@ -58,8 +60,8 @@ export async function POST(req: NextRequest) {
       const settlement = await tx.settlement.create({
         data: {
           cinemaId,
-          periodStart: start,
-          periodEnd: end,
+          periodStart: periodStartDate,
+          periodEnd: periodEndDate,
           boxOffice: result.boxOffice,
           specialFund: result.specialFund,
           taxAmount: result.tax,

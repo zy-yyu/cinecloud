@@ -63,6 +63,7 @@ export async function POST(req: NextRequest) {
                 title: `补货：${product.name}`,
                 areaDesc: "卖品区",
                 woStatus: 0,
+                planTime: new Date(Date.now() + 2 * 60 * 60 * 1000),
                 createTime: new Date(),
               },
             });
