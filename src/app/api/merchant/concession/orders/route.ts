@@ -1,15 +1,16 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireRole } from "@/lib/api/auth";
+import { assertCinema, requireRole } from "@/lib/api/auth";
 import { withApi, ok, badRequest } from "@/lib/api/result";
 import { paging, queryInt } from "@/lib/api/http";
 
 /** GET /api/merchant/concession/orders?cinemaId=&pickup=0|1 —— 卖品订单与取货状态 */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    await requireRole(req, 2, 9);
+    const payload = await requireRole(req, 2, 9);
     const cinemaId = queryInt(req, "cinemaId");
     if (!cinemaId) throw badRequest("cinemaId 不能为空");
+    assertCinema(payload, cinemaId);
     const pickup = queryInt(req, "pickup");
     const refunded = queryInt(req, "refunded");
     const expired = queryInt(req, "expired");

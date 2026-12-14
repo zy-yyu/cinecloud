@@ -1,15 +1,16 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireRole } from "@/lib/api/auth";
+import { assertCinema, requireRole } from "@/lib/api/auth";
 import { withApi, ok, badRequest } from "@/lib/api/result";
 import { queryInt } from "@/lib/api/http";
 
 /** GET /api/merchant/price-logs?cinemaId= —— 改价记录（最近 20 条） */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    await requireRole(req, 2, 9);
+    const payload = await requireRole(req, 2, 9);
     const cinemaId = queryInt(req, "cinemaId");
     if (!cinemaId) throw badRequest("cinemaId 不能为空");
+    assertCinema(payload, cinemaId);
 
     const screenings = await prisma.screening.findMany({ where: { cinemaId }, select: { screeningId: true, film: { select: { title: true } } } });
     const titleOf = new Map(screenings.map((row) => [row.screeningId, row.film?.title ?? ""]));

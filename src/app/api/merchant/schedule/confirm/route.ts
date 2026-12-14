@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { requirePerm } from "@/lib/api/auth";
+import { assertCinema, requirePerm } from "@/lib/api/auth";
 import { withApi, ok, badRequest, conflict } from "@/lib/api/result";
 import { readJson } from "@/lib/api/http";
 import { seatPrice } from "@/lib/rules/pricing";
@@ -13,11 +13,12 @@ type SlotInput = { hallId?: number; filmId?: number; startTime?: string; version
  */
 export async function POST(req: NextRequest) {
   return withApi(async () => {
-    await requirePerm(req, "merchant:schedule", 2, 9);
+    const payload = await requirePerm(req, "merchant:schedule", 2, 9);
     const body = await readJson<{ cinemaId?: number; slots?: SlotInput[] }>(req);
     const cinemaId = Number(body.cinemaId);
     const slots = body.slots ?? [];
     if (!cinemaId || slots.length === 0) throw badRequest("请提供影城与排片明细");
+    assertCinema(payload, cinemaId);
 
     const now = new Date();
 

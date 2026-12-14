@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireRole } from "@/lib/api/auth";
+import { assertCinema, requireRole } from "@/lib/api/auth";
 import { withApi, ok, badRequest } from "@/lib/api/result";
 import { readJson, requireString } from "@/lib/api/http";
 
@@ -12,6 +12,7 @@ export async function POST(req: NextRequest) {
 
     const cinemaId = Number(body.cinemaId ?? payload.cinemaId ?? 0);
     if (!cinemaId) throw badRequest("缺少影城");
+    assertCinema(payload, cinemaId);
     const name = requireString(body.name, "商品名称");
     const price = Number(body.price ?? 0);
     const stock = Math.trunc(Number(body.stock ?? 0));

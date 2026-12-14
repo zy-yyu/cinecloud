@@ -19,8 +19,8 @@ export function seatPrice(basePrice: number, seatType: number, startTime: Date):
 }
 
 export type QuoteInput = {
+  /** 各座位展示价（已含时段系数与座位系数，由 seatPrice() 算好） */
   seatPrices: number[];
-  startTime: Date;
   /** 会员折扣率：0.95 / 0.90 / 0.50 / 0 */
   discountRate: number;
   coupon?: { faceValue: number; minAmount: number } | null;
@@ -41,11 +41,11 @@ export type QuoteResult = {
 
 /**
  * 应付金额计算，顺序不可变：
- * 座位原价 → 时段系数 → 会员折扣 → 优惠券 → 积分 → 应付
+ * 座位展示价合计（时段系数已在 seatPrice() 生效）→ 会员折扣 → 优惠券 → 积分 → 应付
  */
 export function quote(input: QuoteInput): QuoteResult {
   const baseSum = input.seatPrices.reduce((sum, price) => sum + price, 0);
-  const seatAmount = round2(baseSum * timeCoefficient(input.startTime));
+  const seatAmount = round2(baseSum);
 
   const memberDiscount = round2(seatAmount * (1 - input.discountRate));
   const afterDiscount = round2(seatAmount - memberDiscount);

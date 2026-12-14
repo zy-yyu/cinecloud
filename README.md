@@ -68,7 +68,7 @@ pnpm check:data               # 期望输出「数据一致性检查通过」（
 ```bash
 pnpm verify         # 改完代码先跑这条：check + test + 数据一致性，全绿再提交
 pnpm check          # 路由类型 + ESLint + TypeScript
-pnpm test           # 业务规则单元测试（定价 / 退改签 / 分账 / 票码，54 项）
+pnpm test           # 业务规则单元测试（定价 / 退改签 / 分账 / 票码，55 项）
 pnpm build          # 生产构建
 
 # 起服务后

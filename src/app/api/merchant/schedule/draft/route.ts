@@ -1,16 +1,17 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { localDate } from "@/lib/time";
-import { requireRole } from "@/lib/api/auth";
+import { assertCinema, requireRole } from "@/lib/api/auth";
 import { withApi, ok, badRequest } from "@/lib/api/result";
 import { queryInt } from "@/lib/api/http";
 
 /** GET /api/merchant/schedule/draft —— 按影厅与影片热度生成排片草案（不落库） */
 export async function GET(req: NextRequest) {
   return withApi(async () => {
-    await requireRole(req, 2, 9);
+    const payload = await requireRole(req, 2, 9);
     const cinemaId = queryInt(req, "cinemaId");
     if (!cinemaId) throw badRequest("cinemaId 不能为空");
+    assertCinema(payload, cinemaId);
 
     const halls = await prisma.cinemaHall.findMany({ where: { cinemaId, status: 1 }, orderBy: { hallId: "asc" } });
     const films = await prisma.film.findMany({ where: { status: 1 }, orderBy: { score: "desc" }, take: 6 });

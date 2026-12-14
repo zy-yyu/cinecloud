@@ -47,7 +47,6 @@ export async function POST(req: NextRequest) {
     const prices = seats.map((seat) => Number(seat.price));
     const result = quote({
       seatPrices: prices,
-      startTime: screening.startTime,
       discountRate: level ? Number(level.discountRate ?? 1) : 1,
       coupon: couponRow ? { faceValue: Number(couponRow.faceValue ?? 0), minAmount: Number(couponRow.minAmount ?? 0) } : null,
       points: member.points ?? 0,

@@ -57,7 +57,6 @@ export async function POST(req: NextRequest) {
     const seats = await prisma.screeningSeat.findMany({ where: { id: { in: seatIds } }, orderBy: { seatNo: "asc" } });
     const price = quote({
       seatPrices: seats.map((seat) => Number(seat.price)),
-      startTime: screening.startTime,
       discountRate: 1,
       points: 0,
       usePoints: false,

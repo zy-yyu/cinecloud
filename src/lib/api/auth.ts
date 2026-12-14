@@ -140,3 +140,17 @@ export async function currentUser(payload: TokenPayload) {
   if (!user) throw unauthorized();
   return user;
 }
+
+/** 数据范围：运营端只能访问令牌所属影城；管理员（9）不受限 */
+export function assertCinema(payload: TokenPayload, cinemaId: number, message = "只能访问本影城数据"): void {
+  if (payload.userType === 9) return;
+  if (payload.cinemaId !== cinemaId) throw forbidden(message);
+}
+
+/** 员工端只能查看本人数据；运营（2）与管理员（9）可查全员 */
+export async function assertSelfEmployee(payload: TokenPayload, empId: number): Promise<void> {
+  if (payload.userType === 2 || payload.userType === 9) return;
+  const user = await prisma.sysUser.findUnique({ where: { userId: payload.userId } });
+  const self = user?.phone ? await prisma.employee.findFirst({ where: { phone: user.phone } }) : null;
+  if (!self || self.empId !== empId) throw forbidden("只能查看本人的员工数据");
+}
