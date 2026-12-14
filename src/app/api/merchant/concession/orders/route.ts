@@ -13,6 +13,14 @@ export async function GET(req: NextRequest) {
     const pickup = queryInt(req, "pickup");
     const refunded = queryInt(req, "refunded");
     const expired = queryInt(req, "expired");
+    const from = req.nextUrl.searchParams.get("from")?.trim();
+    const to = req.nextUrl.searchParams.get("to")?.trim();
+    const range = from || to
+      ? {
+          ...(from ? { gte: new Date(`${from}T00:00:00`) } : {}),
+          ...(to ? { lte: new Date(`${to}T23:59:59`) } : {}),
+        }
+      : undefined;
 
     const { pageNo, pageSize, skip, take } = paging(req, 20);
     const where = {
@@ -20,6 +28,7 @@ export async function GET(req: NextRequest) {
       ...(pickup !== undefined ? { pickupStatus: pickup } : {}),
       ...(refunded === 1 ? { payStatus: 2 } : {}),
       ...(expired === 1 ? { pickupStatus: 2 } : {}),
+      ...(range ? { createTime: range } : {}),
     };
     const [total, orders] = await Promise.all([
       prisma.concessionOrder.count({ where }),

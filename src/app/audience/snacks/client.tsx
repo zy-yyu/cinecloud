@@ -93,6 +93,11 @@ export default function SnacksPage() {
             ) : null}
 
             <p className="text-right font-mono text-sm text-brand">¥{yuan(order.totalAmount)}</p>
+            {order.pickupStatus === 2 ? (
+              <p className="text-right text-[11px] text-muted">超过 24 小时未取货，已自动退款并退回库存</p>
+            ) : order.payStatus === 2 ? (
+              <p className="text-right text-[11px] text-muted">订单已退款</p>
+            ) : null}
           </Card>
         ))}
       </div>

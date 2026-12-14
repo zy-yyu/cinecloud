@@ -33,6 +33,8 @@ export default function ConcessionOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [pickup, setPickup] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +52,8 @@ export default function ConcessionOrdersPage() {
           pickup: pickup === "0" || pickup === "1" ? pickup : undefined,
           refunded: pickup === "refunded" ? 1 : undefined,
           expired: pickup === "expired" ? 1 : undefined,
+          from: from || undefined,
+          to: to || undefined,
         },
       });
       const now = Date.now();
@@ -60,7 +64,7 @@ export default function ConcessionOrdersPage() {
     } finally {
       setLoading(false);
     }
-  }, [cinemaId, pickup, page]);
+  }, [cinemaId, pickup, page, from, to]);
 
   useEffect(() => {
     if (session) void load();
@@ -100,6 +104,9 @@ export default function ConcessionOrdersPage() {
                 {item.label}
               </button>
             ))}
+            <input type="date" className="min-h-9 rounded-xl border border-line px-2 text-xs" value={from} onChange={(event) => setFrom(event.target.value)} />
+            <span className="text-xs text-muted">至</span>
+            <input type="date" className="min-h-9 rounded-xl border border-line px-2 text-xs" value={to} onChange={(event) => setTo(event.target.value)} />
             <Button variant="ghost" onClick={load}>刷新</Button>
           </div>
         </Card>
