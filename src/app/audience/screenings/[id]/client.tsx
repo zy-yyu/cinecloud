@@ -142,8 +142,14 @@ export default function SeatPage() {
 
           <div className="fixed bottom-0 left-1/2 z-20 w-full max-w-[390px] -translate-x-1/2 border-t border-line bg-white p-3">
             <div className="flex items-center justify-between">
-              <div className="text-xs text-muted">
-                <p>已选 {selected.length} 座</p>
+              <div className="min-w-0 flex-1 pr-3 text-xs text-muted">
+                <p className="flex items-center gap-2">
+                  <span>已选 {selected.length} 座</span>
+                  {selected.length > 0 ? (
+                    <button type="button" className="text-[11px] text-brand" onClick={() => setSelected([])}>清空</button>
+                  ) : null}
+                </p>
+                {selected.length > 0 ? <p className="mt-0.5 truncate">{selectedSeats.map((seat) => seat.seatNo).join("、")}</p> : null}
                 <p className="mt-1 font-mono text-base font-semibold text-brand">¥{yuan(total)}</p>
               </div>
               <Button onClick={lockSeats} disabled={selected.length === 0}>去结算</Button>

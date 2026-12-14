@@ -190,7 +190,12 @@ export default function MerchantDashboard() {
                 {data.screenings.map((item) => {
                   const ratio = item.totalSeat === 0 ? 0 : Math.round((item.soldCount / item.totalSeat) * 100);
                   return (
-                    <div key={item.screeningId} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2">
+                    <button
+                      key={item.screeningId}
+                      type="button"
+                      onClick={() => router.push("/merchant/schedule")}
+                      className="flex w-full items-center gap-3 rounded-xl border border-line px-3 py-2 text-left hover:bg-surface"
+                    >
                       <span className="w-12 font-mono text-xs text-muted">{when(item.startTime).slice(-5)}</span>
                       <span className="flex-1 truncate text-sm">{item.title}</span>
                       <span className="w-24 truncate text-xs text-muted">{item.hallName}</span>
@@ -198,7 +203,7 @@ export default function MerchantDashboard() {
                         <div className="h-full rounded-full bg-brand" style={{ width: `${ratio}%` }} />
                       </div>
                       <span className="w-16 text-right font-mono text-xs">{item.soldCount}/{item.totalSeat}</span>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
