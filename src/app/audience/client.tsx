@@ -128,9 +128,21 @@ export default function AudienceHome() {
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-white/60">
             <span>最近搜索</span>
             {recent.map((word) => (
-              <button key={word} type="button" className="rounded-full bg-white/15 px-2 py-1 text-white/80" onClick={() => setKeyword(word)}>
-                {word}
-              </button>
+              <span key={word} className="flex items-center gap-1 rounded-full bg-white/15 px-2 py-1 text-white/80">
+                <button type="button" onClick={() => setKeyword(word)}>{word}</button>
+                <button
+                  type="button"
+                  aria-label={`删除 ${word}`}
+                  className="text-white/50"
+                  onClick={() => {
+                    const next = recent.filter((item) => item !== word);
+                    setRecent(next);
+                    window.localStorage.setItem("cinecloud.recentSearch", JSON.stringify(next));
+                  }}
+                >
+                  ×
+                </button>
+              </span>
             ))}
             <button
               type="button"

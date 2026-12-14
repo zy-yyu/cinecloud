@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { api, when, yuan } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
 import { merchantNav } from "@/app/merchant/nav";
@@ -122,19 +123,23 @@ export default function MerchantDashboard() {
 
           <Card>
             <h2 className="mb-3 text-sm font-semibold">待办</h2>
-            <div className="grid gap-2 text-xs sm:grid-cols-2 xl:grid-cols-4">
-              {[
-                { label: "待审核工单", value: data.reviewWorkOrders, href: "/merchant/work-orders", tone: data.reviewWorkOrders > 0 ? "text-amber-600" : "text-muted" },
-                { label: "超时工单", value: data.overdueWorkOrders, href: "/merchant/work-orders", tone: data.overdueWorkOrders > 0 ? "text-rose-600" : "text-muted" },
-                { label: "待复核退票", value: data.pendingRefunds, href: "/merchant/aftersale", tone: data.pendingRefunds > 0 ? "text-amber-600" : "text-muted" },
-                { label: "库存告警", value: data.stockAlerts.length, href: "/merchant/concession", tone: data.stockAlerts.length > 0 ? "text-amber-600" : "text-muted" },
-              ].map((item) => (
-                <a key={item.label} href={item.href} className="flex items-center justify-between rounded-xl border border-line px-3 py-2 hover:bg-surface">
-                  <span>{item.label}</span>
-                  <span className={`font-mono ${item.tone}`}>{item.value}</span>
-                </a>
-              ))}
-            </div>
+            {data.reviewWorkOrders + data.overdueWorkOrders + data.pendingRefunds + data.stockAlerts.length === 0 ? (
+              <p className="text-xs text-muted">暂无待办，一切正常</p>
+            ) : (
+              <div className="grid gap-2 text-xs sm:grid-cols-2 xl:grid-cols-4">
+                {[
+                  { label: "待审核工单", value: data.reviewWorkOrders, href: "/merchant/work-orders", tone: "text-amber-600" },
+                  { label: "超时工单", value: data.overdueWorkOrders, href: "/merchant/work-orders", tone: "text-rose-600" },
+                  { label: "待复核退票", value: data.pendingRefunds, href: "/merchant/aftersale", tone: "text-amber-600" },
+                  { label: "库存告警", value: data.stockAlerts.length, href: "/merchant/concession", tone: "text-amber-600" },
+                ].map((item) => (
+                  <Link key={item.label} href={item.href} className="flex items-center justify-between rounded-xl border border-line px-3 py-2 hover:bg-surface">
+                    <span>{item.label}</span>
+                    <span className={`font-mono ${item.value > 0 ? item.tone : "text-muted"}`}>{item.value}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
           </Card>
 
           <Card>
