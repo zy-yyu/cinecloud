@@ -21,7 +21,7 @@ async function main() {
     "payroll", "attendance", "shift", "employee", "workOrder",
     "settlementItem", "settlement", "channel", "review",
     "concessionItem", "concessionOrder", "stockLog", "concessionProduct",
-    "coupon", "couponTemplate", "allianceMerchant", "pointLog", "balanceLog", "message", "member", "memberLevel",
+    "coupon", "couponTemplate", "allianceMerchant", "wantWatch", "pointLog", "balanceLog", "message", "member", "memberLevel",
     "refund", "changeOrder", "gateLog", "gateDevice", "ticket", "seatLock", "payment", "orderItem", "ticketOrder",
     "priceLog", "screeningSeat", "screening", "schedulePlan", "pricingRule", "filmVersion", "film",
     "hallSeat", "cinemaHall", "cinema",
@@ -106,6 +106,11 @@ async function main() {
 
   const member1 = await prisma.member.create({ data: { phone: "13800000001", nickname: "影迷小张", levelId: levels[1].levelId, points: 3200, balance: 500, totalSpend: 1880, status: 1 } });
   const member2 = await prisma.member.create({ data: { phone: "13800000002", nickname: "资深观众老李", levelId: levels[2].levelId, points: 1200, balance: 0, totalSpend: 6400, status: 1 } });
+
+  // 想看：给落映影片造点热度
+  for (const film of films.filter((row) => (row.releaseDate?.getTime() ?? 0) > Date.now())) {
+    await prisma.wantWatch.createMany({ data: [{ filmId: film.filmId, memberId: member1.memberId }] });
+  }
 
   await prisma.balanceLog.create({
     data: { memberId: member1.memberId, changeType: 1, amount: 500, bizNo: "OPEN-001", remark: "开卡充值" },

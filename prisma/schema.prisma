@@ -641,3 +641,13 @@ model PriceLog {
   @@index([screeningId])
   @@map("biz_price_log")
 }
+
+model WantWatch {
+  id Int @id @default(autoincrement())
+  filmId Int @map("film_id")
+  memberId Int @map("member_id")
+  createTime DateTime? @default(now()) @map("create_time")
+
+  @@unique([filmId, memberId])
+  @@map("biz_want_watch")
+}

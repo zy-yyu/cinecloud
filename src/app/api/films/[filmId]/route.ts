@@ -8,6 +8,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ filmId: st
     const { filmId } = await ctx.params;
     const film = await prisma.film.findUnique({ where: { filmId: Number(filmId) } });
     if (!film) throw notFound("影片不存在");
-    return ok(film);
+    const wantCount = await prisma.wantWatch.count({ where: { filmId: film.filmId } });
+    return ok({ ...film, wantCount });
   });
 }
