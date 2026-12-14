@@ -6,9 +6,13 @@ import { withApi, ok, notFound } from "@/lib/api/result";
 export async function GET(_req: NextRequest, ctx: { params: Promise<{ filmId: string }> }) {
   return withApi(async () => {
     const { filmId } = await ctx.params;
-    const film = await prisma.film.findUnique({ where: { filmId: Number(filmId) } });
+    const film = await prisma.film.findUnique({
+      where: { filmId: Number(filmId) },
+      include: { versions: { where: { status: 1 }, select: { versionName: true, language: true } } },
+    });
     if (!film) throw notFound("影片不存在");
     const wantCount = await prisma.wantWatch.count({ where: { filmId: film.filmId } });
-    return ok({ ...film, wantCount });
+    const { versions, ...rest } = film;
+    return ok({ ...rest, versions: versions.map((version) => ({ versionName: version.versionName, language: version.language })), wantCount });
   });
 }

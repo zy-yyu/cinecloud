@@ -7,7 +7,7 @@ import { api, getSession, when, yuan } from "@/lib/client";
 import { H5Shell, H5Header } from "@/components/h5";
 import { Empty, ErrorBox, Loading } from "@/components/ui";
 
-type Film = { filmId: number; title: string; poster: string; category: string; duration: number; score: number; director: string; actors: string; synopsis: string; releaseDate: string | null; wantCount: number };
+type Film = { filmId: number; title: string; poster: string; category: string; duration: number; score: number; director: string; actors: string; synopsis: string; releaseDate: string | null; wantCount: number; versions: { versionName: string; language: string }[] };
 type Screening = { screeningId: number; startTime: string; endTime: string; versionName: string; basePrice: number; totalSeat: number; soldCount: number; remain: number; cinemaId: number; hallId: number; hallName: string };
 
 const dayOptions = Array.from({ length: 4 }, (_, index) => {
@@ -82,6 +82,15 @@ export default function FilmDetailPage() {
               {film.category} · {film.duration} 分钟 · 评分 {Number(film.score).toFixed(1)}
             </p>
             <p className="mt-1 text-xs text-white/50">导演 {film.director} · {film.actors}</p>
+            {film.versions.length > 0 ? (
+              <div className="mt-2 flex flex-wrap gap-1">
+                {film.versions.map((version) => (
+                  <span key={`${version.versionName}-${version.language}`} className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] text-white/80">
+                    {version.versionName} · {version.language}
+                  </span>
+                ))}
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}
