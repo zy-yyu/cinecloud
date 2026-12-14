@@ -114,6 +114,7 @@ export default function AudienceHome() {
             setCinemaId(next);
             window.localStorage.setItem("cinecloud.cinema", String(next));
             void load(next, keyword);
+            document.getElementById("film-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
           }}
         >
           {cinemas.map((cinema) => (
@@ -169,7 +170,7 @@ export default function AudienceHome() {
       </div>
 
       <div className="px-4 py-4">
-        <div className="mb-3 flex gap-2">
+        <div id="film-list" className="mb-3 flex gap-2">
           {[
             { value: "now" as const, label: "正在热映" },
             { value: "coming" as const, label: "即将上映" },
@@ -213,6 +214,9 @@ export default function AudienceHome() {
               <img src={film.poster} alt={film.title} loading="lazy" decoding="async" className="h-48 w-full object-cover" />
               <div className="p-3">
                 <p className="truncate text-sm font-semibold">{film.title}</p>
+                {mode === "coming" && film.releaseDate ? (
+                  <p className="mt-0.5 text-[11px] text-muted">{film.releaseDate.slice(5, 10)} 上映</p>
+                ) : null}
                 <p className="mt-1 flex items-center justify-between text-xs text-muted">
                   <span className="truncate">{mode === "coming" && film.wantCount > 0 ? `${film.wantCount} 人想看` : film.category}</span>
                   <span className="font-mono text-amber-600">{Number(film.score).toFixed(1)}</span>
