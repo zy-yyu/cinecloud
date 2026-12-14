@@ -42,6 +42,7 @@ export default function AftersalePage() {
   }, [session, load]);
 
   async function auditRefund(refundId: number, pass: boolean) {
+    if (!window.confirm(pass ? "确认通过该退票？将立即退款并作废电子票。" : "确认驳回该退票？订单会保持已出票。")) return;
     try {
       await api(`/api/merchant/refunds/${refundId}/audit`, { method: "POST", body: JSON.stringify({ pass }) });
       void load();

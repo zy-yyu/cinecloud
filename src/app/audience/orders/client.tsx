@@ -7,13 +7,22 @@ import { H5Shell, H5Header } from "@/components/h5";
 import { Badge, Empty, ErrorBox, Loading, Toast } from "@/components/ui";
 
 type OrderRow = {
-  order: { orderNo: string; orderStatus: number; payableAmount: number; createTime: string };
+  order: { orderNo: string; orderStatus: number; payableAmount: number; createTime: string; lockExpireTime: string | null };
   pendingRefund: boolean;
   filmTitle: string;
   poster: string;
   startTime: string;
   versionName: string;
 };
+
+function lockRemain(expire: string | null, now: number) {
+  if (!expire || now === 0) return "";
+  const ms = new Date(expire).getTime() - now;
+  if (ms <= 0) return "锁座已超时，座位已释放";
+  const minutes = Math.floor(ms / 60_000);
+  const seconds = Math.floor((ms % 60_000) / 1000);
+  return `锁座剩余 ${minutes}:${String(seconds).padStart(2, "0")}，超时自动释放`;
+}
 
 const filters = [
   { value: "", label: "全部" },
@@ -30,6 +39,7 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [now, setNow] = useState(0);
 
   const load = useCallback(async (value: string) => {
     setLoading(true);
@@ -58,6 +68,13 @@ export default function OrdersPage() {
     void load(status);
   }, [status, load]);
 
+  // 待支付订单的锁座倒计时每秒走一格
+  useEffect(() => {
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
   // 切回页面或每 30 秒刷新一次，支付/退票后状态不会停在旧值
   useEffect(() => {
     const refresh = () => void load(status);
@@ -73,13 +90,13 @@ export default function OrdersPage() {
     <H5Shell>
       <H5Header title="我的订单" />
 
-      <div className="flex gap-2 px-4 py-3">
+      <div className="flex flex-wrap gap-2 px-4 py-3">
         {filters.map((filter) => (
           <button
             key={filter.value}
             type="button"
             onClick={() => setStatus(filter.value)}
-            className={`min-h-9 rounded-full px-3 text-xs ${status === filter.value ? "bg-brand text-white" : "bg-white text-muted"}`}
+            className={`min-h-9 shrink-0 whitespace-nowrap rounded-full px-3 text-xs ${status === filter.value ? "bg-brand text-white" : "bg-white text-muted"}`}
           >
             {filter.label}
           </button>
@@ -102,6 +119,7 @@ export default function OrdersPage() {
               </div>
               <p className="mt-1 text-xs text-muted">{when(row.startTime)} · {row.versionName}</p>
               <p className="mt-2 font-mono text-sm text-brand">¥{yuan(row.order.payableAmount)}</p>
+              {row.order.orderStatus === 0 ? <p className="mt-1 text-xs text-amber-600">{lockRemain(row.order.lockExpireTime, now)}</p> : null}
               {row.order.orderStatus === 0 ? (
                 <button
                   type="button"
