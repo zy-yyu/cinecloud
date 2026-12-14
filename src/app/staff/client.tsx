@@ -20,8 +20,8 @@ export default function StaffHome() {
   const [toast, setToast] = useState<string | null>(null);
   const [photos, setPhotos] = useState<Record<number, string>>({});
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const profile = await api<Me>("/api/staff/me");
@@ -36,6 +36,8 @@ export default function StaffHome() {
 
   useEffect(() => {
     void load();
+    const timer = setInterval(() => void load(true), 30_000);
+    return () => clearInterval(timer);
   }, [load]);
 
   async function uploadImage(woId: number, file: File | undefined) {

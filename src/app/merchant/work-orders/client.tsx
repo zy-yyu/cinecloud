@@ -36,9 +36,9 @@ export default function WorkOrdersPage() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     if (!cinemaId) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const result = await api<{ total: number; list: WorkOrder[] }>("/api/merchant/work-orders", {
@@ -54,7 +54,10 @@ export default function WorkOrdersPage() {
   }, [cinemaId, page, status, from, to]);
 
   useEffect(() => {
-    if (session) void load();
+    if (!session) return;
+    void load();
+    const timer = setInterval(() => void load(true), 30_000);
+    return () => clearInterval(timer);
   }, [session, load]);
 
   async function review(woId: number, pass: boolean) {
