@@ -142,6 +142,7 @@ export async function GET(req: NextRequest) {
           lockExpireTime: order.lockExpireTime,
         },
         pendingRefund: pendingRefunds.has(order.orderId),
+        filmId: order.screening?.filmId ?? 0,
         filmTitle: order.screening?.film.title ?? "",
         poster: order.screening?.film.poster ?? "",
         startTime: order.screening?.startTime ?? null,

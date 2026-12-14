@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { api, when, yuan } from "@/lib/client";
 import { H5Shell, H5Header } from "@/components/h5";
 import { Badge, Empty, ErrorBox, Loading, Toast } from "@/components/ui";
@@ -13,6 +14,7 @@ type OrderRow = {
   poster: string;
   startTime: string;
   versionName: string;
+  filmId: number;
 };
 
 function lockRemain(expire: string | null, now: number) {
@@ -40,6 +42,7 @@ export default function OrdersPage() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [now, setNow] = useState(0);
+  const router = useRouter();
   const refreshedOrders = useRef<Set<string>>(new Set());
 
   const load = useCallback(async (value: string) => {
@@ -137,6 +140,30 @@ export default function OrdersPage() {
                   {lockRemain(row.order.lockExpireTime, now)}
                   <span className="ml-2 text-brand">去支付 →</span>
                 </p>
+              ) : null}
+              {row.order.orderStatus !== 0 && row.filmId ? (
+                <button
+                  type="button"
+                  className="mt-1 text-xs text-brand"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    router.push(`/audience/films/${row.filmId}`);
+                  }}
+                >
+                  再看一次 →
+                </button>
+              ) : null}
+              {row.order.orderStatus !== 0 && row.filmId ? (
+                <button
+                  type="button"
+                  className="mt-1 text-xs text-brand"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    router.push(`/audience/films/${row.filmId}`);
+                  }}
+                >
+                  再看一次 →
+                </button>
               ) : null}
               {row.order.orderStatus === 0 ? (
                 <button
