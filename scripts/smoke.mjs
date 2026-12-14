@@ -34,7 +34,12 @@ async function login(account, password, userType) {
 }
 
 const now = new Date();
-const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+const dateOf = (offset) => {
+  const d = new Date(now);
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const today = dateOf(0);
 
 console.log("== 观众端 ==");
 const audience = await login("audience", "Audience@123", 1);
@@ -50,21 +55,29 @@ check("影讯列表", films.code === 0 && films.data.length > 0, `${films.data?.
 let filmId = null;
 let screenings = null;
 let live = null;
+// 跨零点时「正在放映」的场次属于前一天，两天都查一遍
+const yesterday = dateOf(-1);
+const dates = [today, yesterday];
 for (const film of films.data) {
-  const result = await call("/api/screenings", { query: { filmId: film.filmId, date: today } });
-  if (result.code !== 0 || result.data.length === 0) continue;
-  filmId ??= film.filmId;
-  screenings ??= result;
-  // 核验要求票在有效窗口内：优先挑已经开始但未散场的场次
-  const candidate = result.data.find((item) => {
-    const start = new Date(item.startTime).getTime();
-    const end = new Date(item.endTime).getTime();
-    return start - 15 * 60_000 <= Date.now() && Date.now() <= end + 10 * 60_000;
-  });
-  if (candidate) {
-    live = { filmId: film.filmId, screening: candidate };
-    break;
+  for (const date of dates) {
+    const result = await call("/api/screenings", { query: { filmId: film.filmId, date } });
+    if (result.code !== 0 || result.data.length === 0) continue;
+    if (date === today) {
+      filmId ??= film.filmId;
+      screenings ??= result;
+    }
+    // 核验要求票在有效窗口内：优先挑已经开始但未散场的场次
+    const candidate = result.data.find((item) => {
+      const start = new Date(item.startTime).getTime();
+      const end = new Date(item.endTime).getTime();
+      return start - 15 * 60_000 <= Date.now() && Date.now() <= end + 10 * 60_000;
+    });
+    if (candidate) {
+      live = { filmId: film.filmId, screening: candidate };
+      break;
+    }
   }
+  if (live) break;
 }
 
 if (live) {
