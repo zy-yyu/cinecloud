@@ -75,6 +75,13 @@ export default function SnacksPage() {
           ))}
         </div>
 
+        {orders.length > 0 ? (
+          <p className="px-1 text-xs text-muted">
+            待取货 {orders.filter((order) => order.pickupStatus === 0 && order.payStatus === 1).length} 单 · 已取货{" "}
+            {orders.filter((order) => order.pickupStatus === 1).length} 单 · 共 {orders.length} 单
+          </p>
+        ) : null}
+
         {!loading && orders.length === 0 ? <Empty title="还没有买过卖品" hint="卖品可在影城卖品区购买" /> : null}
         {!loading && orders.length > 0 && shown.length === 0 ? <Empty title="该状态下没有订单" hint="切换到「全部」看看" /> : null}
 
