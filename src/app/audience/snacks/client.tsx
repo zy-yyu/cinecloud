@@ -20,6 +20,7 @@ type Order = {
 export default function SnacksPage() {
   const router = useRouter();
   const [orders, setOrders] = useState<(Order & { hoursLeft: number })[]>([]);
+  const [tab, setTab] = useState<"all" | "pending" | "picked" | "invalid">("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,6 +38,13 @@ export default function SnacksPage() {
       .finally(() => setLoading(false));
   }, [router]);
 
+  const shown = orders.filter((order) => {
+    if (tab === "all") return true;
+    if (tab === "pending") return order.pickupStatus === 0 && order.payStatus === 1;
+    if (tab === "picked") return order.pickupStatus === 1;
+    return order.pickupStatus === 2 || order.payStatus === 2;
+  });
+
   return (
     <H5Shell nav={false}>
       <H5Header title="我的卖品" back="/audience/member" />
@@ -44,9 +52,28 @@ export default function SnacksPage() {
       <div className="space-y-3 p-4">
         {loading ? <Loading /> : null}
         {error ? <ErrorBox message={error} /> : null}
-        {!loading && orders.length === 0 ? <Empty title="还没有买过卖品" hint="卖品可在影城卖品区购买" /> : null}
+        <div className="flex gap-2">
+          {[
+            { value: "all", label: "全部" },
+            { value: "pending", label: "待取货" },
+            { value: "picked", label: "已取货" },
+            { value: "invalid", label: "已失效" },
+          ].map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              onClick={() => setTab(item.value as typeof tab)}
+              className={`min-h-9 flex-1 rounded-xl text-xs ${tab === item.value ? "bg-brand text-white" : "bg-white text-muted"}`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
 
-        {orders.map((order) => (
+        {!loading && orders.length === 0 ? <Empty title="还没有买过卖品" hint="卖品可在影城卖品区购买" /> : null}
+        {!loading && orders.length > 0 && shown.length === 0 ? <Empty title="该状态下没有订单" hint="切换到「全部」看看" /> : null}
+
+        {shown.map((order) => (
           <Card key={order.coId} className="space-y-2">
             <div className="flex items-start justify-between">
               <div>

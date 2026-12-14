@@ -474,6 +474,25 @@ async function main() {
 
   await prisma.sysOperationLog.create({ data: { userId: 1, userName: "系统", module: "system", action: "初始化演示数据", ip: "127.0.0.1", result: 1, createTime: dayOffset(0) } });
 
+  // 卖品订单样例：待取货 + 已过期两种状态
+  const demoProducts = await prisma.concessionProduct.findMany({ where: { cinemaId: cinema1.cinemaId }, take: 1 });
+  if (demoProducts.length > 0) {
+    const product = demoProducts[0];
+    const pending = await prisma.concessionOrder.create({
+      data: { orderNo: `CF${Date.now()}`, memberId: member1.memberId, cinemaId: cinema1.cinemaId, pickupCode: "123456", totalAmount: product.price ?? 0, payStatus: 1, pickupStatus: 0, createTime: dayOffset(0) },
+    });
+    await prisma.concessionItem.create({ data: { coId: pending.coId, productId: product.productId, productName: product.name ?? "", quantity: 1, unitPrice: product.price ?? 0 } });
+    const expired = await prisma.concessionOrder.create({
+      data: { orderNo: `CF${Date.now() + 1}`, memberId: member1.memberId, cinemaId: cinema1.cinemaId, pickupCode: "654321", totalAmount: product.price ?? 0, payStatus: 2, pickupStatus: 2, createTime: dayOffset(-2) },
+    });
+    await prisma.concessionItem.create({ data: { coId: expired.coId, productId: product.productId, productName: product.name ?? "", quantity: 1, unitPrice: product.price ?? 0 } });
+    await prisma.stockLog.createMany({
+      data: [
+        { productId: product.productId, changeType: 2, quantity: -1, stockAfter: product.stock ?? 0, bizNo: pending.orderNo, createTime: dayOffset(0) },
+      ],
+    });
+  }
+
   const counts = {
     cinemas: await prisma.cinema.count(),
     halls: await prisma.cinemaHall.count(),
