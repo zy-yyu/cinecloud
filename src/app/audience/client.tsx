@@ -7,7 +7,7 @@ import { H5Shell } from "@/components/h5";
 import { Empty, ErrorBox, Loading } from "@/components/ui";
 
 type Cinema = { cinemaId: number; name: string; address: string };
-type Film = { filmId: number; title: string; poster: string; category: string; duration: number; score: number; actors: string; synopsis: string; releaseDate: string | null };
+type Film = { filmId: number; title: string; poster: string; category: string; duration: number; score: number; actors: string; synopsis: string; releaseDate: string | null; wantCount: number };
 
 export default function AudienceHome() {
   const [cinemas, setCinemas] = useState<Cinema[]>([]);
@@ -212,7 +212,7 @@ export default function AudienceHome() {
               <div className="p-3">
                 <p className="truncate text-sm font-semibold">{film.title}</p>
                 <p className="mt-1 flex items-center justify-between text-xs text-muted">
-                  <span className="truncate">{film.category}</span>
+                  <span className="truncate">{mode === "coming" && film.wantCount > 0 ? `${film.wantCount} 人想看` : film.category}</span>
                   <span className="font-mono text-amber-600">{Number(film.score).toFixed(1)}</span>
                 </p>
               </div>

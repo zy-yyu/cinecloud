@@ -9,6 +9,9 @@ export async function GET(req: NextRequest) {
     const keyword = req.nextUrl.searchParams.get("keyword")?.trim();
     const cinemaId = queryInt(req, "cinemaId");
 
+    const wants = await prisma.wantWatch.groupBy({ by: ["filmId"], _count: { _all: true } });
+    const wantOf = new Map(wants.map((row) => [row.filmId, row._count._all]));
+
     const list = await prisma.film.findMany({
       where: {
         status: 1,
@@ -29,6 +32,6 @@ export async function GET(req: NextRequest) {
         score: true, actors: true, synopsis: true, releaseDate: true,
       },
     });
-    return ok(list);
+    return ok(list.map((film) => ({ ...film, wantCount: wantOf.get(film.filmId) ?? 0 })));
   });
 }
