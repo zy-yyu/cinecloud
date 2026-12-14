@@ -154,6 +154,8 @@ check("T26", "≥12 小时退票免手续费", refundPreview.code === 0 && refun
 
 const refund = await call("/api/after-sale/refund", { method: "POST", token: audience.token, body: { orderNo: buyFuture.orderNo, reason: "行程变化" } });
 check("T27a", "退票生成退票单", refund.code === 0, `${refund.data?.refundNo} 实退 ¥${refund.data?.refundAmount}`);
+const refundAgain = await call("/api/after-sale/refund", { method: "POST", token: audience.token, body: { orderNo: buyFuture.orderNo, reason: "重复提交" } });
+check("T54", "已退款订单重复退票被拒绝", refundAgain.code === 400, refundAgain.message);
 
 if (buyNow?.orderNo) {
   const lowTier = await call("/api/after-sale/refund/preview", { token: audience.token, query: { orderNo: buyNow.orderNo } });

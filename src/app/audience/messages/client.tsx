@@ -43,6 +43,18 @@ export default function MessagesPage() {
     void load();
   }, [router, load]);
 
+  async function readOne(messageId: number) {
+    const target = list.find((row) => row.messageId === messageId);
+    if (!target || target.readStatus === 1) return;
+    try {
+      await api("/api/member/messages", { method: "POST", body: JSON.stringify({ messageId }) });
+      setList(list.map((row) => (row.messageId === messageId ? { ...row, readStatus: 1 } : row)));
+      setUnread((value) => Math.max(0, value - 1));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "操作失败");
+    }
+  }
+
   async function readAll() {
     try {
       await api("/api/member/messages", { method: "POST", body: JSON.stringify({}) });
@@ -89,9 +101,12 @@ export default function MessagesPage() {
         {!loading && list.length === 0 ? <Empty title="暂无消息" hint="退票、充值等结果会在这里通知你" /> : null}
 
         {list.map((row) => (
-          <Card key={row.messageId} className="space-y-1">
+          <Card key={row.messageId} className="space-y-1" onClick={() => readOne(row.messageId)}>
             <div className="flex items-center justify-between">
-              <p className={row.readStatus === 0 ? "text-sm font-semibold" : "text-sm text-muted"}>{row.title}</p>
+              <p className={row.readStatus === 0 ? "text-sm font-semibold" : "text-sm text-muted"}>
+              {row.readStatus === 0 ? <span className="mr-1 inline-block size-2 rounded-full bg-rose-500 align-middle" /> : null}
+              {row.title}
+            </p>
               <span className="text-xs text-muted">{when(row.createTime)}</span>
             </div>
             <p className="text-xs text-muted">{row.content}</p>
