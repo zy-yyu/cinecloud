@@ -13,6 +13,17 @@ export async function GET(req: NextRequest) {
     const status = queryInt(req, "status");
     const channel = req.nextUrl.searchParams.get("channel")?.trim();
     const filmId = queryInt(req, "filmId");
+    const hour = queryInt(req, "hour");
+    const hourRange =
+      hour !== undefined && hour >= 0 && hour < 24
+        ? (() => {
+            const start = new Date();
+            start.setHours(hour, 0, 0, 0);
+            const end = new Date(start);
+            end.setHours(hour + 1, 0, 0, 0);
+            return { gte: start, lt: end };
+          })()
+        : undefined;
     const from = req.nextUrl.searchParams.get("from")?.trim();
     const to = req.nextUrl.searchParams.get("to")?.trim();
     const range = from || to
@@ -27,8 +38,8 @@ export async function GET(req: NextRequest) {
         cinemaId,
         ...(status !== undefined ? { orderStatus: status } : {}),
         ...(channel ? { payChannel: channel } : {}),
-        ...(range ? { createTime: range } : {}),
         ...(filmId ? { screening: { filmId } } : {}),
+        ...(range || hourRange ? { AND: [...(range ? [{ createTime: range }] : []), ...(hourRange ? [{ createTime: hourRange }] : [])] } : {}),
       },
       orderBy: { createTime: "desc" },
       take: 100,

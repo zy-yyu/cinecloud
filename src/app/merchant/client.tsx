@@ -222,10 +222,16 @@ export default function MerchantDashboard() {
               </div>
               <div className="flex h-40 items-end gap-1">
                 {data.hourly.map((row) => (
-                  <div key={row.hour} className="flex flex-1 flex-col items-center gap-1" title={`${row.hour}:00 · ${row.orders} 单 · ¥${yuan(row.amount)}`}>
-                    <div className="w-full rounded-t bg-brand/80" style={{ height: `${Math.max(2, Math.round((row.amount / peak) * 92))}px` }} />
+                  <button
+                    key={row.hour}
+                    type="button"
+                    className="flex flex-1 flex-col items-center gap-1"
+                    title={`${row.hour}:00 · ${row.orders} 单 · ¥${yuan(row.amount)}`}
+                    onClick={() => router.push(`/merchant/orders?hour=${row.hour}`)}
+                  >
+                    <div className="w-full rounded-t bg-brand/80 hover:bg-brand" style={{ height: `${Math.max(2, Math.round((row.amount / peak) * 92))}px` }} />
                     {row.hour % 4 === 0 ? <span className="text-[10px] text-muted">{row.hour}</span> : <span className="text-[10px] opacity-0">.</span>}
-                  </div>
+                  </button>
                 ))}
               </div>
 

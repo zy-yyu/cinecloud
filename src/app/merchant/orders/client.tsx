@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { merchantNav } from "@/app/merchant/nav";
 import { api, when, yuan } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
@@ -44,6 +45,10 @@ export default function MerchantOrdersPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [filmId, setFilmId] = useState<number | undefined>(undefined);
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const hourParam = searchParams.get("hour");
+  const hour = hourParam !== null && /^\d{1,2}$/.test(hourParam) ? Number(hourParam) : undefined;
   const [films, setFilms] = useState<{ filmId: number; title: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -53,13 +58,13 @@ export default function MerchantOrdersPage() {
     setLoading(true);
     setError(null);
     try {
-      setOrders(await api<Order[]>("/api/merchant/orders", { query: { cinemaId, status, channel, filmId, from: from || undefined, to: to || undefined } }));
+      setOrders(await api<Order[]>("/api/merchant/orders", { query: { cinemaId, status, channel, filmId, hour, from: from || undefined, to: to || undefined } }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "订单加载失败");
     } finally {
       setLoading(false);
     }
-  }, [cinemaId, status, channel, filmId, from, to]);
+  }, [cinemaId, status, channel, filmId, hour, from, to]);
 
   useEffect(() => {
     if (!session) return;
@@ -122,6 +127,12 @@ export default function MerchantOrdersPage() {
           <input type="date" className="min-h-9 rounded-xl border border-line px-2 text-xs" value={from} onChange={(event) => setFrom(event.target.value)} />
           <span className="text-xs text-muted">至</span>
           <input type="date" className="min-h-9 rounded-xl border border-line px-2 text-xs" value={to} onChange={(event) => setTo(event.target.value)} />
+          {hour !== undefined ? (
+            <span className="flex items-center gap-1 rounded-xl bg-brand-soft px-2 py-1 text-xs text-brand">
+              只看 {hour}:00 下单
+              <button type="button" onClick={() => router.replace("/merchant/orders")} aria-label="清除时段筛选">×</button>
+            </span>
+          ) : null}
           <Button variant="ghost" onClick={load}>刷新</Button>
         </Card>
 
