@@ -43,10 +43,13 @@ export async function GET(req: NextRequest) {
       .filter((product) => (product.stock ?? 0) <= (product.warnThreshold ?? 0))
       .map((product) => ({ name: product.name, stock: product.stock, warnThreshold: product.warnThreshold }));
 
-    const [pendingWorkOrders, overdueWorkOrders] = await Promise.all([
+    const [pendingWorkOrders, overdueWorkOrders, reviewWorkOrders] = await Promise.all([
       prisma.workOrder.count({ where: { cinemaId, woStatus: { in: [0, 1, 2] } } }),
       prisma.workOrder.count({ where: { cinemaId, woStatus: 3 } }),
+      prisma.workOrder.count({ where: { cinemaId, woStatus: 2 } }),
     ]);
+    const cinemaOrderIds = (await prisma.ticketOrder.findMany({ where: { cinemaId }, select: { orderId: true } })).map((row) => row.orderId);
+    const pendingRefunds = await prisma.refund.count({ where: { auditStatus: 0, orderId: { in: cinemaOrderIds } } });
 
     const abnormalRefunds = await prisma.refund.count({
       where: { applyTime: { gte: new Date(Date.now() - 3600_000) } },
@@ -82,6 +85,8 @@ export async function GET(req: NextRequest) {
       weeklyDays: days,
       pendingWorkOrders,
       overdueWorkOrders,
+      reviewWorkOrders,
+      pendingRefunds,
       abnormalOrders: abnormalRefunds,
       screenings: screenings.map((item) => ({
         screeningId: item.screeningId,

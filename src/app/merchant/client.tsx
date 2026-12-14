@@ -17,6 +17,8 @@ type Dashboard = {
   weekly: { date: string; amount: number }[];
   weeklyDays: number;
   pendingWorkOrders: number;
+  reviewWorkOrders: number;
+  pendingRefunds: number;
   overdueWorkOrders: number;
   abnormalOrders: number;
   screenings: { screeningId: number; title: string; hallName: string; startTime: string; soldCount: number; totalSeat: number; status: number }[];
@@ -117,6 +119,23 @@ export default function MerchantDashboard() {
               tone={data.overdueWorkOrders > 0 ? "warn" : "default"}
             />
           </div>
+
+          <Card>
+            <h2 className="mb-3 text-sm font-semibold">待办</h2>
+            <div className="grid gap-2 text-xs sm:grid-cols-2 xl:grid-cols-4">
+              {[
+                { label: "待审核工单", value: data.reviewWorkOrders, href: "/merchant/work-orders", tone: data.reviewWorkOrders > 0 ? "text-amber-600" : "text-muted" },
+                { label: "超时工单", value: data.overdueWorkOrders, href: "/merchant/work-orders", tone: data.overdueWorkOrders > 0 ? "text-rose-600" : "text-muted" },
+                { label: "待复核退票", value: data.pendingRefunds, href: "/merchant/aftersale", tone: data.pendingRefunds > 0 ? "text-amber-600" : "text-muted" },
+                { label: "库存告警", value: data.stockAlerts.length, href: "/merchant/concession", tone: data.stockAlerts.length > 0 ? "text-amber-600" : "text-muted" },
+              ].map((item) => (
+                <a key={item.label} href={item.href} className="flex items-center justify-between rounded-xl border border-line px-3 py-2 hover:bg-surface">
+                  <span>{item.label}</span>
+                  <span className={`font-mono ${item.tone}`}>{item.value}</span>
+                </a>
+              ))}
+            </div>
+          </Card>
 
           <Card>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

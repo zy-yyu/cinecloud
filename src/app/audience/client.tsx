@@ -16,6 +16,7 @@ export default function AudienceHome() {
   const [keyword, setKeyword] = useState("");
   const [category, setCategory] = useState("全部");
   const keywordReady = useRef(false);
+  const [recent, setRecent] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,6 +35,22 @@ export default function AudienceHome() {
   }, []);
 
   // 输入关键词 300ms 后再查，避免每敲一个字打一次接口
+  useEffect(() => {
+    try {
+      setRecent(JSON.parse(window.localStorage.getItem("cinecloud.recentSearch") ?? "[]").slice(0, 5));
+    } catch {
+      setRecent([]);
+    }
+  }, []);
+
+  function remember(word: string) {
+    const value = word.trim();
+    if (!value) return;
+    const next = [value, ...recent.filter((item) => item !== value)].slice(0, 5);
+    setRecent(next);
+    window.localStorage.setItem("cinecloud.recentSearch", JSON.stringify(next));
+  }
+
   useEffect(() => {
     if (!keywordReady.current) {
       keywordReady.current = true;
@@ -102,7 +119,31 @@ export default function AudienceHome() {
           placeholder="搜索影片名称"
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") remember(keyword);
+          }}
         />
+
+        {keyword.length === 0 && recent.length > 0 ? (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-white/60">
+            <span>最近搜索</span>
+            {recent.map((word) => (
+              <button key={word} type="button" className="rounded-full bg-white/15 px-2 py-1 text-white/80" onClick={() => setKeyword(word)}>
+                {word}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="text-white/50"
+              onClick={() => {
+                setRecent([]);
+                window.localStorage.removeItem("cinecloud.recentSearch");
+              }}
+            >
+              清空
+            </button>
+          </div>
+        ) : null}
       </div>
 
       <div className="px-4 py-4">
