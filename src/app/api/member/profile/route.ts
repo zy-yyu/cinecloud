@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/api/auth";
 import { withApi, ok } from "@/lib/api/result";
 import { memberOf } from "@/lib/api/member";
+import { LEVEL_NAMES, LEVEL_THRESHOLDS, levelIndexForSpend } from "@/lib/rules/member";
 
 /** GET /api/member/profile —— 会员档案（含券与积分流水） */
 export async function GET(req: NextRequest) {
@@ -19,7 +20,15 @@ export async function GET(req: NextRequest) {
       prisma.balanceLog.findMany({ where: { memberId: member.memberId }, orderBy: { createTime: "desc" }, take: 20 }),
     ]);
 
+    const spend = Number(member.totalSpend ?? 0);
+    const levelIndex = levelIndexForSpend(spend);
+    const nextThreshold = LEVEL_THRESHOLDS[levelIndex + 1];
+    const nextLevel = nextThreshold === undefined
+      ? null
+      : { levelName: LEVEL_NAMES[levelIndex + 1], gap: Math.max(0, Math.round((nextThreshold - spend) * 100) / 100) };
+
     return ok({
+      nextLevel,
       member: {
         memberId: member.memberId,
         phone: member.phone,

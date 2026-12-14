@@ -10,6 +10,7 @@ import { Button, Card, ErrorBox, Loading, Toast, inputClass } from "@/components
 type Profile = {
   member: { nickname: string; phone: string; points: number; balance: number; totalSpend: number };
   level: { levelName: string; discountRate: number; pointsRatio: number; benefits: string } | null;
+  nextLevel: { levelName: string; gap: number } | null;
   coupons: { couponId: number; couponName: string; faceValue: number; minAmount: number; effectiveTo: string; daysLeft?: number }[];
   pointLogs: { points: number; changeType: number; remark: string; createTime: string }[];
   balanceLogs: { amount: number; changeType: number; remark: string; createTime: string }[];
@@ -169,6 +170,11 @@ export default function MemberPage() {
           <>
             <div className="rounded-2xl bg-gradient-to-br from-[#0b1220] to-[#24304d] p-5 text-white">
               <p className="text-sm text-white/60">{profile.level?.levelName ?? "普通会员"} · {profile.level?.benefits ?? ""}</p>
+              {profile.nextLevel ? (
+                <p className="mt-1 text-xs text-white/40">再消费 ¥{profile.nextLevel.gap.toFixed(2)} 升级为{profile.nextLevel.levelName}</p>
+              ) : (
+                <p className="mt-1 text-xs text-white/40">已是最高等级</p>
+              )}
               <p className="mt-2 text-2xl font-semibold">{profile.member.nickname}</p>
               <div className="mt-4 flex gap-6 text-sm">
                 <div>
