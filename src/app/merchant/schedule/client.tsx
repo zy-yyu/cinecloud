@@ -206,12 +206,34 @@ export default function SchedulePage() {
                   {row.totalSeat > 0 && row.soldCount >= row.totalSeat ? <Badge tone="3">满场</Badge> : null}
                   <span className="flex items-center gap-1">
                     <span className="text-xs text-muted">¥</span>
+                    <button
+                      type="button"
+                      className="text-[11px] text-muted disabled:opacity-40"
+                      disabled={!row.cancellable}
+                      onClick={() => {
+                        const current = Number(prices[row.screeningId] ?? row.basePrice) || row.basePrice;
+                        setPrices({ ...prices, [row.screeningId]: String(Math.max(1, current - 5)) });
+                      }}
+                    >
+                      −5
+                    </button>
                     <input
                       className="w-14 rounded-lg border border-line px-1.5 py-0.5 text-right font-mono text-xs"
                       value={prices[row.screeningId] ?? ""}
                       disabled={!row.cancellable}
                       onChange={(event) => setPrices({ ...prices, [row.screeningId]: event.target.value })}
                     />
+                    <button
+                      type="button"
+                      className="text-[11px] text-muted disabled:opacity-40"
+                      disabled={!row.cancellable}
+                      onClick={() => {
+                        const current = Number(prices[row.screeningId] ?? row.basePrice) || row.basePrice;
+                        setPrices({ ...prices, [row.screeningId]: String(Math.min(999, current + 5)) });
+                      }}
+                    >
+                      +5
+                    </button>
                     {row.cancellable ? (
                       <button type="button" className="text-xs text-brand" onClick={() => savePrice(row.screeningId)}>改价</button>
                     ) : null}

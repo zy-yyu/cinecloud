@@ -99,7 +99,7 @@ export default function SeatPage() {
       {data ? (
         <>
           <div className="px-4 py-3 text-xs text-muted">
-            {when(data.startTime)} · {data.versionName} · 单座 ¥{yuan(data.basePrice)} 起
+            {when(data.startTime)} · {data.versionName} · 单座 ¥{yuan(data.basePrice)} 起 · 余票 {data.seats.filter((seat) => seat.saleStatus === 0).length}
           </div>
 
           <div className="mx-4 rounded-2xl bg-white p-4">
