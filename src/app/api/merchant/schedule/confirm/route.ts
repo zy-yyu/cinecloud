@@ -34,6 +34,12 @@ export async function POST(req: NextRequest) {
       const film = await prisma.film.findUnique({ where: { filmId } });
       if (!film) throw badRequest("影片不存在");
 
+      // 版本必须来自影片已启用的版本，未指定时取第一个
+      const versions = await prisma.filmVersion.findMany({ where: { filmId, status: 1 }, select: { versionName: true, language: true } });
+      if (versions.length === 0) throw badRequest(`${film.title} 还没有配置版本，请先在影片库维护`);
+      const version = slot.versionName ? versions.find((item) => item.versionName === slot.versionName) : versions[0];
+      if (!version) throw badRequest(`${film.title} 不支持 ${slot.versionName}，可选：${versions.map((item) => item.versionName).join("、")}`);
+
       const endTime = new Date(startTime.getTime() + ((film.duration ?? 120) + 15) * 60_000);
 
       // 冲突：同影厅且 目标开始 < 已有结束 且 目标结束 > 已有开始
@@ -51,8 +57,8 @@ export async function POST(req: NextRequest) {
             hallId,
             cinemaId,
             filmId,
-            versionName: slot.versionName ?? "2D",
-            language: "国语",
+            versionName: version.versionName,
+            language: version.language ?? "国语",
             startTime,
             endTime,
             basePrice: hall.hallType === 3 ? 68 : hall.hallType === 2 ? 58 : 45,
