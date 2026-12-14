@@ -33,7 +33,11 @@ type Dashboard = {
 export default function MerchantDashboard() {
   const session = useSessionGuard("/merchant/login", [2, 9]);
   const [data, setData] = useState<Dashboard | null>(null);
-  const [rangeDays, setRangeDays] = useState(7);
+  const [rangeDays, setRangeDays] = useState(() => {
+    if (typeof window === "undefined") return 7;
+    const saved = Number(window.localStorage.getItem("cinecloud.dashboardDays"));
+    return [7, 14, 30].includes(saved) ? saved : 7;
+  });
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +50,7 @@ export default function MerchantDashboard() {
   const cinemaId = session?.cinemaId ?? 1;
 
   const load = useCallback(async () => {
+    window.localStorage.setItem("cinecloud.dashboardDays", String(rangeDays));
     setLoading(true);
     setError(null);
     try {

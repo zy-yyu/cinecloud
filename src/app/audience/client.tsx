@@ -90,6 +90,7 @@ export default function AudienceHome() {
   const session = getSession();
 
   const visibleFilms = mode === "coming" ? comingFilms : films.filter((film) => category === "全部" || film.category.startsWith(category));
+  const selectedCinema = cinemas.find((cinema) => cinema.cinemaId === cinemaId) ?? null;
 
   return (
     <H5Shell>
@@ -121,6 +122,7 @@ export default function AudienceHome() {
             </option>
           ))}
         </select>
+        {selectedCinema ? <p className="mt-2 text-xs text-white/50">{selectedCinema.address}</p> : null}
 
         <input
           className="mt-3 w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-sm text-white placeholder:text-white/40 outline-none"
