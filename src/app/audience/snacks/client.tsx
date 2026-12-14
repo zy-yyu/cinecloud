@@ -22,6 +22,7 @@ export default function SnacksPage() {
   const [orders, setOrders] = useState<(Order & { hoursLeft: number })[]>([]);
   const [tab, setTab] = useState<"all" | "pending" | "picked" | "invalid">("all");
   const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -89,6 +90,21 @@ export default function SnacksPage() {
               <div className="rounded-2xl bg-brand-soft py-3 text-center">
                 <p className="text-xs text-brand">{order.hoursLeft > 0 ? `凭取货码到卖品区取货（${order.hoursLeft} 小时内有效）` : "取货码已过期，请联系影城"}</p>
                 <p className="mt-1 font-mono text-2xl tracking-[0.35em] text-brand">{order.pickupCode}</p>
+                <button
+                  type="button"
+                  className="mt-2 text-[11px] text-brand underline"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(order.pickupCode);
+                      setCopied(order.coId);
+                      setTimeout(() => setCopied(null), 2000);
+                    } catch {
+                      setCopied(null);
+                    }
+                  }}
+                >
+                  {copied === order.coId ? "已复制" : "复制取货码"}
+                </button>
               </div>
             ) : null}
 

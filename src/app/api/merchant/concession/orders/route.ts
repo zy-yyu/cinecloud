@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     };
     const [total, orders] = await Promise.all([
       prisma.concessionOrder.count({ where }),
-      prisma.concessionOrder.findMany({ where, orderBy: { createTime: "desc" }, skip, take, include: { items: true } }),
+      prisma.concessionOrder.findMany({ where, orderBy: [{ pickupStatus: "asc" }, { createTime: "desc" }], skip, take, include: { items: true } }),
     ]);
 
     const members = await prisma.member.findMany();
