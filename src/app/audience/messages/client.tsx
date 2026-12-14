@@ -15,6 +15,7 @@ export default function MessagesPage() {
   const [unread, setUnread] = useState(0);
   const [page, setPage] = useState(1);
   const [msgType, setMsgType] = useState(0);
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,7 +24,7 @@ export default function MessagesPage() {
     setError(null);
     try {
       const data = await api<{ total: number; unread: number; list: Message[] }>("/api/member/messages", {
-        query: { pageNo: page, pageSize: 10, msgType: msgType || undefined },
+        query: { pageNo: page, pageSize: 10, msgType: msgType || undefined, unread: unreadOnly ? 1 : undefined },
       });
       setList(data.list);
       setTotal(data.total);
@@ -33,7 +34,7 @@ export default function MessagesPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, msgType]);
+  }, [page, msgType, unreadOnly]);
 
   useEffect(() => {
     if (!getSession()) {
@@ -69,7 +70,17 @@ export default function MessagesPage() {
       <H5Header title="消息中心" back="/audience/member" />
 
       <div className="space-y-3 p-4">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setUnreadOnly(!unreadOnly);
+              setPage(1);
+            }}
+            className={`min-h-9 shrink-0 rounded-xl px-3 text-xs ${unreadOnly ? "bg-rose-500 text-white" : "bg-white text-muted"}`}
+          >
+            未读
+          </button>
           {[
             { value: 0, label: "全部" },
             { value: 1, label: "退票" },
@@ -84,7 +95,7 @@ export default function MessagesPage() {
                 setMsgType(item.value);
                 setPage(1);
               }}
-              className={`min-h-9 flex-1 rounded-xl text-xs ${msgType === item.value ? "bg-brand text-white" : "bg-white text-muted"}`}
+              className={`min-h-9 shrink-0 rounded-xl px-3 text-xs ${msgType === item.value ? "bg-brand text-white" : "bg-white text-muted"}`}
             >
               {item.label}
             </button>

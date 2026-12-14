@@ -12,8 +12,9 @@ export async function GET(req: NextRequest) {
     const member = await memberOf(payload);
 
     const msgType = Number(req.nextUrl.searchParams.get("msgType") ?? 0) || undefined;
+    const unreadOnly = req.nextUrl.searchParams.get("unread") === "1";
     const { pageNo, pageSize, skip, take } = paging(req, 20);
-    const where = { memberId: member.memberId, ...(msgType ? { msgType } : {}) };
+    const where = { memberId: member.memberId, ...(msgType ? { msgType } : {}), ...(unreadOnly ? { readStatus: 0 } : {}) };
     const [list, unread, total] = await Promise.all([
       prisma.message.findMany({ where, orderBy: { createTime: "desc" }, skip, take }),
       prisma.message.count({ where: { ...where, readStatus: 0 } }),

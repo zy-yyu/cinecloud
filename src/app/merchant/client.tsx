@@ -128,11 +128,13 @@ export default function MerchantDashboard() {
             ) : (
               <div className="grid gap-2 text-xs sm:grid-cols-2 xl:grid-cols-4">
                 {[
-                  { label: "待审核工单", value: data.reviewWorkOrders, href: "/merchant/work-orders", tone: "text-amber-600" },
-                  { label: "超时工单", value: data.overdueWorkOrders, href: "/merchant/work-orders", tone: "text-rose-600" },
-                  { label: "待复核退票", value: data.pendingRefunds, href: "/merchant/aftersale", tone: "text-amber-600" },
-                  { label: "库存告警", value: data.stockAlerts.length, href: "/merchant/concession", tone: "text-amber-600" },
-                ].map((item) => (
+                  { label: "超时工单", value: data.overdueWorkOrders, href: "/merchant/work-orders", tone: "text-rose-600", priority: 0 },
+                  { label: "待复核退票", value: data.pendingRefunds, href: "/merchant/aftersale", tone: "text-amber-600", priority: 1 },
+                  { label: "待审核工单", value: data.reviewWorkOrders, href: "/merchant/work-orders", tone: "text-amber-600", priority: 2 },
+                  { label: "库存告警", value: data.stockAlerts.length, href: "/merchant/concession", tone: "text-amber-600", priority: 3 },
+                ]
+                  .sort((a, b) => Number(b.value > 0) - Number(a.value > 0) || a.priority - b.priority)
+                  .map((item) => (
                   <Link key={item.label} href={item.href} className="flex items-center justify-between rounded-xl border border-line px-3 py-2 hover:bg-surface">
                     <span>{item.label}</span>
                     <span className={`font-mono ${item.value > 0 ? item.tone : "text-muted"}`}>{item.value}</span>
