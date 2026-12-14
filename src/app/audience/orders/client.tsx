@@ -132,7 +132,12 @@ export default function OrdersPage() {
               </div>
               <p className="mt-1 text-xs text-muted">{when(row.startTime)} · {row.versionName}</p>
               <p className="mt-2 font-mono text-sm text-brand">¥{yuan(row.order.payableAmount)}</p>
-              {row.order.orderStatus === 0 ? <p className="mt-1 text-xs text-amber-600">{lockRemain(row.order.lockExpireTime, now)}</p> : null}
+              {row.order.orderStatus === 0 ? (
+                <p className="mt-1 text-xs text-amber-600">
+                  {lockRemain(row.order.lockExpireTime, now)}
+                  <span className="ml-2 text-brand">去支付 →</span>
+                </p>
+              ) : null}
               {row.order.orderStatus === 0 ? (
                 <button
                   type="button"

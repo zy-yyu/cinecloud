@@ -40,9 +40,13 @@ export default function SchedulePage() {
   const [toast, setToast] = useState<string | null>(null);
   const [prices, setPrices] = useState<Record<number, string>>({});
   const [hallFilter, setHallFilter] = useState("all");
+  const [filmFilter, setFilmFilter] = useState("all");
   const [priceLogs, setPriceLogs] = useState<{ logId: number; title: string; oldPrice: number; newPrice: number; operator: string; createTime: string }[]>([]);
   const halls = [...new Set(rows.map((row) => row.hallName))];
-  const visibleRows = hallFilter === "all" ? rows : rows.filter((row) => row.hallName === hallFilter);
+  const filmsInRows = [...new Set(rows.map((row) => row.title))];
+  const visibleRows = rows.filter(
+    (row) => (hallFilter === "all" || row.hallName === hallFilter) && (filmFilter === "all" || row.title === filmFilter),
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -131,6 +135,17 @@ export default function SchedulePage() {
           <input type="date" className="min-h-11 rounded-xl border border-line px-3 text-sm" value={date} onChange={(event) => setDate(event.target.value)} />
           <Button variant="ghost" onClick={load}>刷新</Button>
           <Button onClick={generate}>生成智能排片草案</Button>
+          <select
+            className="min-h-9 rounded-xl border border-line px-2 text-xs"
+            value={filmFilter}
+            onChange={(event) => setFilmFilter(event.target.value)}
+          >
+            <option value="all">全部影片</option>
+            {filmsInRows.map((title) => (
+              <option key={title} value={title}>{title}</option>
+            ))}
+          </select>
+
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
