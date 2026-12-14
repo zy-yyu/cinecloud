@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, getSession } from "@/lib/client";
 import { H5Shell, H5Header } from "@/components/h5";
@@ -77,7 +78,10 @@ export default function CouponsPage() {
               {tab !== "usable" ? (
                 <p className="mt-2 text-xs text-muted">{tab === "used" ? "已使用" : "已过期"}</p>
               ) : (
-                <p className="mt-2 text-xs text-brand">结算时选择即可抵扣</p>
+                <>
+                  <p className="mt-2 text-xs text-brand">结算时选择即可抵扣</p>
+                  <Link href="/audience" className="mt-1 inline-block text-xs text-brand underline">去使用</Link>
+                </>
               )}
             </div>
           </div>

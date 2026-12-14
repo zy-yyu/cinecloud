@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { api, when, yuan } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
 import { merchantNav } from "@/app/merchant/nav";
@@ -33,6 +34,7 @@ export default function MerchantDashboard() {
   const session = useSessionGuard("/merchant/login", [2, 9]);
   const [data, setData] = useState<Dashboard | null>(null);
   const [rangeDays, setRangeDays] = useState(7);
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -112,7 +114,13 @@ export default function MerchantDashboard() {
             <Stat label="今日场次" value={data.todayScreenings} />
             <Stat label="售出座位" value={`${data.soldSeats}/${data.totalSeats}`} hint={`上座率 ${data.occupancy}%`} />
             <Stat label="今日票房" value={`¥${yuan(data.boxOffice)}`} tone="brand" />
-            <Stat label="异常退改" value={data.abnormalOrders} tone={data.abnormalOrders > 0 ? "warn" : "default"} />
+            <Stat
+              label="异常退改"
+              value={data.abnormalOrders}
+              tone={data.abnormalOrders > 0 ? "warn" : "default"}
+              hint={data.abnormalOrders > 0 ? "点击查看退改签监控" : undefined}
+              onClick={() => router.push("/merchant/aftersale")}
+            />
             <Stat
               label="待处理工单"
               value={data.pendingWorkOrders}
