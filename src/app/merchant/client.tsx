@@ -226,10 +226,14 @@ export default function MerchantDashboard() {
               <h2 className="mb-2 mt-4 text-sm font-semibold">库存告警</h2>
               {data.stockAlerts.length === 0 ? <p className="text-xs text-muted">库存充足</p> : null}
               {data.stockAlerts.map((item) => (
-                <div key={item.name} className="flex items-center justify-between border-b border-line py-1 text-xs last:border-0">
+                <Link
+                  key={item.name}
+                  href="/merchant/concession"
+                  className="flex items-center justify-between border-b border-line py-1 text-xs last:border-0 hover:bg-surface"
+                >
                   <span>{item.name}</span>
-                  <span className="text-amber-600">剩 {item.stock}（阈值 {item.warnThreshold}）</span>
-                </div>
+                  <span className="text-amber-600">剩 {item.stock}（阈值 {item.warnThreshold}）→</span>
+                </Link>
               ))}
             </Card>
           </div>

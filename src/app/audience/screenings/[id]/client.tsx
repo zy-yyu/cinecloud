@@ -149,7 +149,9 @@ export default function SeatPage() {
                     <button type="button" className="text-[11px] text-brand" onClick={() => setSelected([])}>清空</button>
                   ) : null}
                 </p>
-                {selected.length > 0 ? <p className="mt-0.5 truncate">{selectedSeats.map((seat) => seat.seatNo).join("、")}</p> : null}
+                {selected.length > 0 ? (
+                  <p className="mt-0.5 truncate">{selectedSeats.map((seat) => `${seat.seatNo} ¥${yuan(seat.price)}`).join("、")}</p>
+                ) : null}
                 <p className="mt-1 font-mono text-base font-semibold text-brand">¥{yuan(total)}</p>
               </div>
               <Button onClick={lockSeats} disabled={selected.length === 0}>去结算</Button>
