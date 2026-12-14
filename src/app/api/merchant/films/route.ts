@@ -8,7 +8,10 @@ import { readJson, requireString } from "@/lib/api/http";
 export async function GET(req: NextRequest) {
   return withApi(async () => {
     await requireRole(req, 2, 9);
-    const list = await prisma.film.findMany({ orderBy: [{ status: "desc" }, { score: "desc" }] });
+    const list = await prisma.film.findMany({
+      orderBy: [{ status: "desc" }, { score: "desc" }],
+      include: { versions: { select: { versionName: true, language: true, status: true } } },
+    });
     const wants = await prisma.wantWatch.groupBy({ by: ["filmId"], _count: { _all: true } });
     const wantOf = new Map(wants.map((row) => [row.filmId, row._count._all]));
     return ok(
@@ -24,6 +27,7 @@ export async function GET(req: NextRequest) {
         status: film.status,
         releaseDate: film.releaseDate,
         wantCount: wantOf.get(film.filmId) ?? 0,
+        versions: film.versions.map((version) => `${version.versionName}|${version.language}`),
       })),
     );
   });

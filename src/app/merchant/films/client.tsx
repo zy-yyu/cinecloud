@@ -18,6 +18,7 @@ type Film = {
   status: number;
   releaseDate: string | null;
   wantCount: number;
+  versions: string[];
 };
 
 const empty = { title: "", category: "剧情", duration: 120, score: 8, director: "", actors: "", synopsis: "", poster: "", versions: "2D|国语, 3D|国语" };
@@ -149,6 +150,7 @@ export default function FilmsPage() {
                     <th className="py-2">导演</th>
                     <th className="py-2">上映日期</th>
                     <th className="py-2">想看</th>
+                    <th className="py-2">版本</th>
                     <th className="py-2">状态</th>
                     <th className="py-2">操作</th>
                   </tr>
@@ -163,6 +165,29 @@ export default function FilmsPage() {
                       <td className="py-2 text-muted">{film.director || "-"}</td>
                       <td className="py-2 text-muted">{film.releaseDate ? film.releaseDate.slice(0, 10) : "-"}</td>
                       <td className="py-2 font-mono">{film.wantCount} 人</td>
+                      <td className="py-2 text-muted">
+                        <button
+                          type="button"
+                          className="text-left text-brand"
+                          title="点击维护版本"
+                          onClick={async () => {
+                            const next = window.prompt("版本格式：2D|国语, 3D|国语", film.versions.join(", "));
+                            if (next === null) return;
+                            try {
+                              const result = await api<{ versions: string[] }>(`/api/merchant/films/${film.filmId}/versions`, {
+                                method: "PUT",
+                                body: JSON.stringify({ versions: next.split(",").map((item) => item.trim()).filter(Boolean) }),
+                              });
+                              setToast(`${film.title} 版本已更新为 ${result.versions.join("、")}`);
+                              void load();
+                            } catch (err) {
+                              setToast(err instanceof Error ? err.message : "版本更新失败");
+                            }
+                          }}
+                        >
+                          {film.versions.length > 0 ? film.versions.join("、") : "未设置"}
+                        </button>
+                      </td>
                       <td className="py-2">
                         <Badge tone={film.status === 1 ? "2" : "4"}>
                           {film.status === 1 ? (film.releaseDate && new Date(film.releaseDate) > new Date() ? "即将上映" : "上映中") : "已下线"}
