@@ -111,9 +111,14 @@ export default function MerchantDashboard() {
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            <Stat label="今日场次" value={data.todayScreenings} />
-            <Stat label="售出座位" value={`${data.soldSeats}/${data.totalSeats}`} hint={`上座率 ${data.occupancy}%`} />
-            <Stat label="今日票房" value={`¥${yuan(data.boxOffice)}`} tone="brand" />
+            <Stat label="今日场次" value={data.todayScreenings} onClick={() => router.push("/merchant/schedule")} />
+            <Stat
+              label="售出座位"
+              value={`${data.soldSeats}/${data.totalSeats}`}
+              hint={`上座率 ${data.occupancy}%`}
+              onClick={() => router.push("/merchant/schedule")}
+            />
+            <Stat label="今日票房" value={`¥${yuan(data.boxOffice)}`} tone="brand" onClick={() => router.push("/merchant/orders")} />
             <Stat
               label="异常退改"
               value={data.abnormalOrders}
@@ -126,6 +131,7 @@ export default function MerchantDashboard() {
               value={data.pendingWorkOrders}
               hint={data.overdueWorkOrders > 0 ? `${data.overdueWorkOrders} 个已超时，可补位` : "无超时工单"}
               tone={data.overdueWorkOrders > 0 ? "warn" : "default"}
+              onClick={() => router.push("/merchant/work-orders")}
             />
           </div>
 
