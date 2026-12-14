@@ -30,10 +30,22 @@ export function SectionTitle({ children, extra }: { children: ReactNode; extra?:
   );
 }
 
-export function Stat({ label, value, hint, tone = "default" }: { label: string; value: ReactNode; hint?: string; tone?: "default" | "brand" | "warn" }) {
+export function Stat({
+  label,
+  value,
+  hint,
+  tone = "default",
+  onClick,
+}: {
+  label: string;
+  value: ReactNode;
+  hint?: string;
+  tone?: "default" | "brand" | "warn";
+  onClick?: () => void;
+}) {
   const toneClass = tone === "brand" ? "text-brand" : tone === "warn" ? "text-amber-600" : "text-foreground";
   return (
-    <div className="stat-rise rounded-2xl border border-line bg-white p-4">
+    <div onClick={onClick} className={`stat-rise rounded-2xl border border-line bg-white p-4 ${onClick ? "cursor-pointer hover:bg-surface" : ""}`}>
       <p className="text-xs text-muted">{label}</p>
       <p className={`mt-1 font-mono text-2xl font-semibold ${toneClass}`}>{typeof value === "number" ? <Ticker value={value} /> : value}</p>
       {hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}

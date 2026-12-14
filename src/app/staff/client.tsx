@@ -19,6 +19,7 @@ export default function StaffHome() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [photos, setPhotos] = useState<Record<number, string>>({});
+  const [overdueOnly, setOverdueOnly] = useState(false);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -79,14 +80,16 @@ export default function StaffHome() {
             <div className="grid grid-cols-3 gap-2">
               <Stat label="待处理" value={data.pending} />
               <Stat label="已闭环" value={data.finished} />
-              <Stat label="已超时" value={data.timeout} tone={data.timeout > 0 ? "warn" : "default"} />
+              <Stat label="已超时" value={data.timeout} tone={data.timeout > 0 ? "warn" : "default"} onClick={() => setOverdueOnly(!overdueOnly)} hint={overdueOnly ? "已筛选，点一下取消" : undefined} />
             </div>
 
             <Card>
               <p className="mb-2 text-sm font-semibold">我的工单</p>
-              {data.orders.length === 0 ? <Empty title="暂无工单" /> : null}
+              {(overdueOnly ? data.orders.filter((order) => order.woStatus === 3) : data.orders).length === 0 ? (
+                <Empty title={overdueOnly ? "没有超时工单" : "暂无工单"} />
+              ) : null}
               <div className="space-y-2">
-                {data.orders.map((order) => (
+                {(overdueOnly ? data.orders.filter((order) => order.woStatus === 3) : data.orders).map((order) => (
                   <div key={order.woId} className="rounded-xl border border-line p-3">
                     <div className="flex items-start justify-between">
                       <div>

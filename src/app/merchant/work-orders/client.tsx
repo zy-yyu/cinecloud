@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { merchantNav } from "@/app/merchant/nav";
 import { api, when } from "@/lib/client";
 import { PcShell, useSessionGuard } from "@/components/pc";
@@ -35,6 +35,7 @@ export default function WorkOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const reviewRef = useRef<number | null>(null);
 
   const load = useCallback(async (silent = false) => {
     if (!cinemaId) return;
@@ -46,6 +47,9 @@ export default function WorkOrdersPage() {
       });
       setOrders(result.list);
       setTotal(result.total);
+      const reviewCount = result.list.filter((order) => order.woStatus === 2).length;
+      if (reviewRef.current !== null && reviewCount > reviewRef.current) setToast("有新的工单提交待审核");
+      reviewRef.current = reviewCount;
     } catch (err) {
       setError(err instanceof Error ? err.message : "工单加载失败");
     } finally {
