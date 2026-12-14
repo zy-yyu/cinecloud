@@ -11,11 +11,13 @@ export async function GET(req: NextRequest) {
     const payload = await requireRole(req, 1);
     const member = await memberOf(payload);
 
+    const msgType = Number(req.nextUrl.searchParams.get("msgType") ?? 0) || undefined;
     const { pageNo, pageSize, skip, take } = paging(req, 20);
+    const where = { memberId: member.memberId, ...(msgType ? { msgType } : {}) };
     const [list, unread, total] = await Promise.all([
-      prisma.message.findMany({ where: { memberId: member.memberId }, orderBy: { createTime: "desc" }, skip, take }),
-      prisma.message.count({ where: { memberId: member.memberId, readStatus: 0 } }),
-      prisma.message.count({ where: { memberId: member.memberId } }),
+      prisma.message.findMany({ where, orderBy: { createTime: "desc" }, skip, take }),
+      prisma.message.count({ where: { ...where, readStatus: 0 } }),
+      prisma.message.count({ where }),
     ]);
 
     return ok({

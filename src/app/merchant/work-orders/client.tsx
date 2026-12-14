@@ -30,6 +30,8 @@ export default function WorkOrdersPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<number | undefined>(undefined);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -39,7 +41,9 @@ export default function WorkOrdersPage() {
     setLoading(true);
     setError(null);
     try {
-      const result = await api<{ total: number; list: WorkOrder[] }>("/api/merchant/work-orders", { query: { cinemaId, status, pageNo: page, pageSize: 20 } });
+      const result = await api<{ total: number; list: WorkOrder[] }>("/api/merchant/work-orders", {
+        query: { cinemaId, status, pageNo: page, pageSize: 20, from: from || undefined, to: to || undefined },
+      });
       setOrders(result.list);
       setTotal(result.total);
     } catch (err) {
@@ -47,7 +51,7 @@ export default function WorkOrdersPage() {
     } finally {
       setLoading(false);
     }
-  }, [cinemaId, page, status]);
+  }, [cinemaId, page, status, from, to]);
 
   useEffect(() => {
     if (session) void load();
@@ -96,6 +100,9 @@ export default function WorkOrdersPage() {
               {item.label}
             </button>
           ))}
+          <input type="date" className="min-h-9 rounded-xl border border-line px-2 text-xs" value={from} onChange={(event) => setFrom(event.target.value)} />
+          <span className="text-xs text-muted">至</span>
+          <input type="date" className="min-h-9 rounded-xl border border-line px-2 text-xs" value={to} onChange={(event) => setTo(event.target.value)} />
         </Card>
 
         {orders.length > 0 ? (

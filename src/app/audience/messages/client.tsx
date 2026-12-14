@@ -14,6 +14,7 @@ export default function MessagesPage() {
   const [total, setTotal] = useState(0);
   const [unread, setUnread] = useState(0);
   const [page, setPage] = useState(1);
+  const [msgType, setMsgType] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -21,7 +22,9 @@ export default function MessagesPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await api<{ total: number; unread: number; list: Message[] }>("/api/member/messages", { query: { pageNo: page, pageSize: 10 } });
+      const data = await api<{ total: number; unread: number; list: Message[] }>("/api/member/messages", {
+        query: { pageNo: page, pageSize: 10, msgType: msgType || undefined },
+      });
       setList(data.list);
       setTotal(data.total);
       setUnread(data.unread);
@@ -30,7 +33,7 @@ export default function MessagesPage() {
     } finally {
       setLoading(false);
     }
-  }, [page]);
+  }, [page, msgType]);
 
   useEffect(() => {
     if (!getSession()) {
@@ -54,6 +57,28 @@ export default function MessagesPage() {
       <H5Header title="消息中心" back="/audience/member" />
 
       <div className="space-y-3 p-4">
+        <div className="flex gap-2">
+          {[
+            { value: 0, label: "全部" },
+            { value: 1, label: "退票" },
+            { value: 2, label: "充值" },
+            { value: 3, label: "优惠券" },
+            { value: 4, label: "系统" },
+          ].map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              onClick={() => {
+                setMsgType(item.value);
+                setPage(1);
+              }}
+              className={`min-h-9 flex-1 rounded-xl text-xs ${msgType === item.value ? "bg-brand text-white" : "bg-white text-muted"}`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
         <div className="flex items-center justify-between text-xs text-muted">
           <span>共 {total} 条 · 未读 {unread}</span>
           {unread > 0 ? <button type="button" className="text-brand" onClick={readAll}>全部已读</button> : null}

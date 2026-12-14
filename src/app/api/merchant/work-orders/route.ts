@@ -12,7 +12,16 @@ export async function GET(req: NextRequest) {
     if (!cinemaId) throw badRequest("cinemaId 不能为空");
 
     const status = queryInt(req, "status");
-    const where = { cinemaId, ...(status !== undefined ? { woStatus: status } : {}) };
+    const from = req.nextUrl.searchParams.get("from")?.trim();
+    const to = req.nextUrl.searchParams.get("to")?.trim();
+    const range =
+      from || to
+        ? {
+            ...(from ? { gte: new Date(`${from}T00:00:00`) } : {}),
+            ...(to ? { lte: new Date(`${to}T23:59:59`) } : {}),
+          }
+        : undefined;
+    const where = { cinemaId, ...(status !== undefined ? { woStatus: status } : {}), ...(range ? { createTime: range } : {}) };
     const { pageNo, pageSize, skip, take } = paging(req, 20);
     const [total, orders] = await Promise.all([
       prisma.workOrder.count({ where }),
