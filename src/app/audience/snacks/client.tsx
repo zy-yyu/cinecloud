@@ -14,6 +14,9 @@ type Order = {
   pickupStatus: number;
   payStatus: number;
   createTime: string;
+  cinemaName: string;
+  cinemaAddress: string;
+  cinemaPhone: string;
   items: { productName: string; quantity: number; unitPrice: number }[];
 };
 
@@ -90,9 +93,18 @@ export default function SnacksPage() {
               <div className="rounded-2xl bg-brand-soft py-3 text-center">
                 <p className="text-xs text-brand">{order.hoursLeft > 0 ? `凭取货码到卖品区取货（${order.hoursLeft} 小时内有效）` : "取货码已过期，请联系影城"}</p>
                 <p className="mt-1 font-mono text-2xl tracking-[0.35em] text-brand">{order.pickupCode}</p>
+                <p className="mt-2 text-[11px] text-brand">
+                  取货地点：{order.cinemaName} · {order.cinemaAddress}
+                  {order.cinemaPhone ? (
+                    <>
+                      {" · "}
+                      <a href={`tel:${order.cinemaPhone}`} className="underline">{order.cinemaPhone}</a>
+                    </>
+                  ) : null}
+                </p>
                 <button
                   type="button"
-                  className="mt-2 text-[11px] text-brand underline"
+                  className="mt-1 text-[11px] text-brand underline"
                   onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(order.pickupCode);

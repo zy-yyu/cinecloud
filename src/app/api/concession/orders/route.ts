@@ -87,6 +87,11 @@ export async function GET(req: NextRequest) {
       orderBy: { createTime: "desc" },
       include: { items: true },
     });
+    const cinemas = await prisma.cinema.findMany({
+      where: { cinemaId: { in: [...new Set(list.map((order) => order.cinemaId).filter((id): id is number => Boolean(id)))] } },
+      select: { cinemaId: true, name: true, address: true, contactPhone: true },
+    });
+    const cinemaOf = new Map(cinemas.map((cinema) => [cinema.cinemaId, cinema]));
     return ok(
       list.map((order) => ({
         coId: order.coId,
@@ -96,6 +101,9 @@ export async function GET(req: NextRequest) {
         pickupStatus: order.pickupStatus,
         payStatus: order.payStatus,
         createTime: order.createTime,
+        cinemaName: cinemaOf.get(order.cinemaId ?? 0)?.name ?? "",
+        cinemaAddress: cinemaOf.get(order.cinemaId ?? 0)?.address ?? "",
+        cinemaPhone: cinemaOf.get(order.cinemaId ?? 0)?.contactPhone ?? "",
         items: order.items.map((item) => ({ productName: item.productName, quantity: item.quantity, unitPrice: Number(item.unitPrice ?? 0) })),
       })),
     );
