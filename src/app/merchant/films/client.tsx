@@ -20,7 +20,7 @@ type Film = {
   wantCount: number;
 };
 
-const empty = { title: "", category: "剧情", duration: 120, score: 8, director: "", actors: "", synopsis: "", poster: "" };
+const empty = { title: "", category: "剧情", duration: 120, score: 8, director: "", actors: "", synopsis: "", poster: "", versions: "2D|国语, 3D|国语" };
 
 export default function FilmsPage() {
   const session = useSessionGuard("/merchant/login", [2, 9]);
@@ -49,7 +49,13 @@ export default function FilmsPage() {
 
   async function create() {
     try {
-      await api("/api/merchant/films", { method: "POST", body: JSON.stringify(form) });
+      await api("/api/merchant/films", {
+        method: "POST",
+        body: JSON.stringify({
+          ...form,
+          versions: form.versions.split(",").map((item) => item.trim()).filter(Boolean),
+        }),
+      });
       setToast("影片已入库");
       setForm(empty);
       setOpen(false);
@@ -113,6 +119,12 @@ export default function FilmsPage() {
             <label className="text-xs text-muted">
               海报地址（留空用默认）
               <input className={inputClass} value={form.poster} onChange={(event) => setForm({ ...form, poster: event.target.value })} placeholder="/posters/film-1.svg" />
+              <input
+                className={inputClass}
+                value={form.versions}
+                onChange={(event) => setForm({ ...form, versions: event.target.value })}
+                placeholder="版本，如 2D|国语, 3D|国语"
+              />
             </label>
             <div className="md:col-span-3">
               <Button onClick={create}>保存</Button>

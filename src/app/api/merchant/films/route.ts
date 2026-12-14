@@ -42,11 +42,21 @@ export async function POST(req: NextRequest) {
       actors?: string;
       synopsis?: string;
       poster?: string;
+      versions?: string[];
     }>(req);
 
     const title = requireString(body.title, "影片名称");
     const duration = Number(body.duration ?? 0);
     if (!Number.isFinite(duration) || duration < 30 || duration > 300) throw badRequest("片长需在 30–300 分钟之间");
+
+    const versions = (body.versions ?? [])
+      .map((item) => String(item).trim())
+      .filter(Boolean)
+      .slice(0, 6)
+      .map((item) => {
+        const [versionName, language] = item.split("|").map((part) => part.trim());
+        return { versionName: versionName || "2D", language: language || "国语" };
+      });
 
     const film = await prisma.film.create({
       data: {
@@ -60,6 +70,7 @@ export async function POST(req: NextRequest) {
         poster: body.poster?.trim() || "/posters/film-1.svg",
         releaseDate: new Date(),
         status: 1,
+        versions: versions.length > 0 ? { create: versions } : undefined,
       },
     });
 
