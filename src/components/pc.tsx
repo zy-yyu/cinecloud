@@ -55,7 +55,10 @@ export function PcShell({ title, items, children }: { title: string; items: NavI
           <span className="text-sm font-semibold">{title}</span>
           <button type="button" onClick={logout} className="text-xs text-brand">退出</button>
         </header>
-        <main id="main-content" className="flex-1 p-4 md:p-6">{children}</main>
+        <main id="main-content" className="flex-1 p-4 md:p-6">
+          <h1 className="sr-only">{title}</h1>
+          {children}
+        </main>
       </div>
     </div>
   );

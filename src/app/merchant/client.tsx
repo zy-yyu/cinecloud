@@ -290,6 +290,7 @@ export default function MerchantDashboard() {
                     <span className="w-24 truncate">{rule.ruleName}</span>
                     <span className="flex-1 truncate text-muted">{rule.timeRange}</span>
                     <input
+                      aria-label={`${rule.ruleName} 定价系数`}
                       className="w-20 rounded-lg border border-line px-2 py-1 text-right font-mono"
                       value={drafts[rule.ruleId] ?? ""}
                       onChange={(event) => setDrafts({ ...drafts, [rule.ruleId]: event.target.value })}

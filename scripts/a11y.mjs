@@ -1,26 +1,57 @@
 // 无障碍基础检查：图片 alt、按钮可访问名称、输入框标签、语言与标题结构
 // 用法：node scripts/a11y.mjs [baseUrl]
+// 覆盖登录前入口/观众端页面与登录后的运营端、后台分析页（登录态注入方式与 shots.mjs 一致）。
 import { chromium } from "playwright-core";
 
 const BASE = process.argv[2] ?? "http://127.0.0.1:3210";
 const pages = [
-  "/",
-  "/audience",
-  "/audience/login",
-  "/audience/orders",
-  "/audience/member",
-  "/merchant/login",
-  "/admin/login",
-  "/staff/login",
+  { path: "/", role: null },
+  { path: "/audience", role: null },
+  { path: "/audience/login", role: null },
+  { path: "/audience/orders", role: null },
+  { path: "/audience/member", role: null },
+  { path: "/merchant/login", role: null },
+  { path: "/admin/login", role: null },
+  { path: "/staff/login", role: null },
+  { path: "/merchant", role: "merchant" },
+  { path: "/admin/analytics", role: "admin" },
 ];
 
+const accounts = {
+  merchant: { account: "merchant", password: "Merchant@123", userType: 2 },
+  admin: { account: "admin", password: "Admin@123", userType: 9 },
+};
+
+async function login(role) {
+  const res = await fetch(`${BASE}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(accounts[role]),
+  });
+  const body = await res.json();
+  if (body.code !== 0) throw new Error(`${role} 登录失败：${body.message}`);
+  return body.data;
+}
+
+const sessions = { merchant: await login("merchant"), admin: await login("admin") };
 const browser = await chromium.launch({ channel: "msedge" });
 let problems = 0;
 
-for (const path of pages) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await page.goto(BASE + path, { waitUntil: "load" });
-  await page.waitForTimeout(400);
+for (const item of pages) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  if (item.role) {
+    const data = sessions[item.role];
+    await context.addInitScript((session) => {
+      window.localStorage.setItem("cinecloud.token", session.token);
+      window.localStorage.setItem("cinecloud.user", JSON.stringify(session.user));
+    }, {
+      token: data.token,
+      user: { userId: data.userId, userName: data.userName, userType: data.userType, cinemaId: data.cinemaId, roleName: data.roleName },
+    });
+  }
+  const page = await context.newPage();
+  await page.goto(BASE + item.path, { waitUntil: "load" });
+  await page.waitForTimeout(600);
 
   const result = await page.evaluate(() => {
     const issues = [];
@@ -45,13 +76,13 @@ for (const path of pages) {
   });
 
   if (result.length === 0) {
-    console.log(`  ✓ ${path}`);
+    console.log(`  ✓ ${item.path}`);
   } else {
     problems += result.length;
-    console.log(`  ✗ ${path}`);
+    console.log(`  ✗ ${item.path}`);
     for (const issue of result.slice(0, 5)) console.log(`      - ${issue}`);
   }
-  await page.close();
+  await context.close();
 }
 
 await browser.close();

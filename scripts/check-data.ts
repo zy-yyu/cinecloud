@@ -156,6 +156,41 @@ async function main() {
     hint: "pickup_status=2 但 pay_status≠2",
   });
 
+  // 18. 评价指向的订单必须存在
+  const reviews = await prisma.review.findMany({ select: { reviewId: true, orderNo: true, memberId: true } });
+  const orderNoSet = new Set((await prisma.ticketOrder.findMany({ select: { orderNo: true } })).map((row) => row.orderNo));
+  checks.push({
+    name: "评价指向不存在的订单",
+    count: reviews.filter((row) => !row.orderNo || !orderNoSet.has(row.orderNo)).length,
+    hint: "biz_review.order_no 在 biz_ticket_order 中查不到",
+  });
+
+  // 19. 同一订单不能有多条评价
+  const reviewGroups = new Map<string, number>();
+  for (const row of reviews) {
+    const key = `${row.orderNo ?? ""}/${row.memberId ?? 0}`;
+    reviewGroups.set(key, (reviewGroups.get(key) ?? 0) + 1);
+  }
+  checks.push({
+    name: "同一订单存在多条评价",
+    count: [...reviewGroups.values()].filter((count) => count > 1).length,
+    hint: "biz_review(order_no, member_id) 出现重复",
+  });
+
+  // 20. 评价对应的订单必须有已核验的票
+  const verifiedOrderIds = new Set(
+    (await prisma.ticket.findMany({ where: { ticketStatus: 1 }, select: { orderId: true }, distinct: ["orderId"] })).map((row) => row.orderId),
+  );
+  const orderIdOfNo = new Map((await prisma.ticketOrder.findMany({ select: { orderId: true, orderNo: true } })).map((row) => [row.orderNo, row.orderId]));
+  checks.push({
+    name: "评价所在订单没有已核验的票",
+    count: reviews.filter((row) => {
+      const orderId = row.orderNo ? orderIdOfNo.get(row.orderNo) : undefined;
+      return orderId === undefined || !verifiedOrderIds.has(orderId);
+    }).length,
+    hint: "biz_review 对应订单没有 ticket_status=1 的票",
+  });
+
   let failed = 0;
   for (const check of checks) {
     if (check.count === 0) {

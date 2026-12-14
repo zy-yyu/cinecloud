@@ -569,7 +569,23 @@ async function main() {
     orderBy: { createTime: "desc" },
     take: 2,
   });
+  const reviewGate = await prisma.gateDevice.findFirst({ where: { cinemaId: cinema1.cinemaId } });
   for (const [index, order] of reviewOrders.entries()) {
+    // 评价要求「订单已核验」，种子数据同步核验一张票并记一条闸机日志
+    const ticket = await prisma.ticket.findFirst({ where: { orderId: order.orderId } });
+    if (ticket) {
+      await prisma.ticket.update({ where: { ticketId: ticket.ticketId }, data: { ticketStatus: 1 } });
+      await prisma.gateLog.create({
+        data: {
+          gateId: reviewGate?.gateId ?? null,
+          screeningId: order.screeningId,
+          ticketNo: ticket.ticketNo,
+          verifyResult: 1,
+          verifyTime: new Date((order.screening?.startTime ?? order.createTime ?? new Date()).getTime() + 5 * 60_000),
+        },
+      });
+    }
+
     await prisma.review.create({
       data: {
         memberId: member1.memberId,

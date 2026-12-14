@@ -58,7 +58,7 @@ pnpm dev                       # http://localhost:3000
 
 ```bash
 pnpm db:seed                  # 已有数据可重复执行，会清空重建
-pnpm check:data               # 期望输出「数据一致性检查通过」（18 项）
+pnpm check:data               # 期望输出「数据一致性检查通过」（21 项）
 ```
 
 打开 http://localhost:3000 ，四端入口都能进；观众端能完成「选座 → 支付 → 电子票」即算跑通。
@@ -113,3 +113,4 @@ scripts/             smoke / acceptance / concurrency / check-data / shots
 - 鉴权用请求头 `X-Token`；观众与员工接口只认令牌里的用户 ID。
 - 金额一律服务端计算，单位为元、两位小数；时间格式 `yyyy-MM-dd HH:mm:ss`。
 - 座位、库存、积分、工单、核验全部用「带条件的 UPDATE + 影响行数判定」，不先查再改。
+- 业务规则抽成 `src/lib/rules` 下的纯函数（定价、退改签、票码、分账、评价），可脱离数据库单测，rules 目录行覆盖率 100%。
