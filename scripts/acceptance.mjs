@@ -322,6 +322,12 @@ check(
   recharge.code === 0 && latestBalance?.amount === 50 && latestBalance?.remark === "账户充值" && recharge.data.balance === Number(beforeBalance.data.member.balance) + 50,
 );
 
+const negativeRecharge = await call("/api/member/recharge", { method: "POST", token: audience.token, body: { amount: -10 } });
+check("T55", "负数充值被拒绝", negativeRecharge.code === 400, negativeRecharge.message);
+
+const hugeRecharge = await call("/api/member/recharge", { method: "POST", token: audience.token, body: { amount: 999999 } });
+check("T56", "超额充值被拒绝", hugeRecharge.code === 400, hugeRecharge.message);
+
 console.log(`\n结果：${pass} 通过 / ${failed.length} 失败`);
 if (failed.length > 0) console.log("未通过：", failed.join(", "));
 process.exit(failed.length === 0 ? 0 : 1);
