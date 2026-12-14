@@ -86,7 +86,7 @@ jobs:
         run: pnpm exec prisma generate
 
       - name: 建表
-        run: pnpm exec prisma db push
+        run: pnpm db:migrate
 
       - name: 灌入演示数据
         run: pnpm exec tsx prisma/seed.ts

@@ -20,7 +20,8 @@
     "db:reset": "prisma migrate reset --force",
     "preflight": "pnpm check && pnpm test && pnpm build",
     "check:data": "tsx scripts/check-data.ts",
-    "test:coverage": "vitest run --coverage --coverage.include=src/lib/rules/**/*.ts"
+    "test:coverage": "vitest run --coverage --coverage.include=src/lib/rules/**/*.ts",
+    "verify": "pnpm check && pnpm test && pnpm check:data"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

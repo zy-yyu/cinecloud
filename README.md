@@ -32,11 +32,11 @@ Next.js 16（App Router）+ React 19 + TypeScript + Tailwind CSS 4 + PostgreSQL 
 createdb cinecloud
 
 # 2. 环境变量
-cp .env.example .env.local     # 修改 DATABASE_URL
+cp .env.example .env           # 修改 DATABASE_URL（Prisma CLI 与 Next 都读根目录 .env）
 
 # 3. 安装依赖、建表、灌入演示数据
 pnpm install
-pnpm db:push                   # 按 schema 建 43 张表
+pnpm db:migrate                # 执行 prisma/migrations 建 49 张表（不使用 db push）
 pnpm db:seed                   # 演示数据：2 家影城、20+ 场次、150 笔订单…
 
 # 4. 启动
@@ -52,11 +52,23 @@ pnpm dev                       # http://localhost:3000
 | 员工 | `staff` | `Staff@123` |
 | 管理员 | `admin` | `Admin@123` |
 
+会员手机号：`13800000001`（储值卡）、`13800000002`（金卡），用于观众端会员、积分与优惠券演示。
+
+### 验收清单
+
+```bash
+pnpm db:seed                  # 已有数据可重复执行，会清空重建
+pnpm check:data               # 期望输出「数据一致性检查通过」（18 项）
+```
+
+打开 http://localhost:3000 ，四端入口都能进；观众端能完成「选座 → 支付 → 电子票」即算跑通。
+
 ## 质检
 
 ```bash
+pnpm verify         # 改完代码先跑这条：check + test + 数据一致性，全绿再提交
 pnpm check          # 路由类型 + ESLint + TypeScript
-pnpm test           # 业务规则单元测试（定价 / 退改签 / 分账 / 票码）
+pnpm test           # 业务规则单元测试（定价 / 退改签 / 分账 / 票码，54 项）
 pnpm build          # 生产构建
 
 # 起服务后
@@ -78,7 +90,7 @@ pnpm exec tsx scripts/verify-sweep.ts   # 自检：过期锁是否被释放
 
 ```text
 prisma/
-  schema.prisma      43 张表（影城、场次、订单、票、会员、卖品、结算、员工、RBAC）
+  schema.prisma      49 张表（影城、场次、订单、票、会员、卖品、结算、员工、RBAC）
   seed.ts            演示数据（场次相对当前时间生成）
 src/
   app/
@@ -87,12 +99,12 @@ src/
     merchant/        运营端（PC）
     admin/           平台后台（PC）
     staff/           员工端（H5）
-    api/             56 个接口
+    api/             95 个接口方法
   lib/
     api/             统一响应体、令牌、请求解析
     rules/           定价、退改签、票码、分账等纯函数
 docs/                业务规则、接口与验收说明
-scripts/             smoke / concurrency / shots
+scripts/             smoke / acceptance / concurrency / check-data / shots
 ```
 
 ## 关键约定

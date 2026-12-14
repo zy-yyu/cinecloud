@@ -1,5 +1,5 @@
 // 智影云 · 影院智能票务与运营管理系统
-// 43 张表（与 build-kit/schema.sql 对应，PostgreSQL 版本）
+// 49 张表（与 build-kit/schema.sql 对应，PostgreSQL 版本）
 
 generator client {
   provider = "prisma-client"
