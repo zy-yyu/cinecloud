@@ -26,7 +26,7 @@ type Dashboard = {
   screenings: { screeningId: number; title: string; hallName: string; startTime: string; soldCount: number; totalSeat: number; status: number }[];
   hourly: { hour: number; orders: number; amount: number }[];
   recentOrders: { orderNo: string; amount: number; payChannel: string; createTime: string }[];
-  stockAlerts: { name: string; stock: number; warnThreshold: number }[];
+  stockAlerts: { productId: number; name: string; stock: number; warnThreshold: number }[];
 };
 
 
@@ -42,6 +42,7 @@ export default function MerchantDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [restocking, setRestocking] = useState<number | null>(null);
   const [qr, setQr] = useState("");
   const [rules, setRules] = useState<PricingRule[]>([]);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
@@ -231,14 +232,32 @@ export default function MerchantDashboard() {
               <h2 className="mb-2 mt-4 text-sm font-semibold">库存告警</h2>
               {data.stockAlerts.length === 0 ? <p className="text-xs text-muted">库存充足</p> : null}
               {data.stockAlerts.map((item) => (
-                <Link
-                  key={item.name}
-                  href="/merchant/concession"
-                  className="flex items-center justify-between border-b border-line py-1 text-xs last:border-0 hover:bg-surface"
-                >
-                  <span>{item.name}</span>
-                  <span className="text-amber-600">剩 {item.stock}（阈值 {item.warnThreshold}）→</span>
-                </Link>
+                <div key={item.productId} className="flex items-center justify-between border-b border-line py-1 text-xs last:border-0">
+                  <Link href="/merchant/concession" className="flex-1 truncate hover:text-brand">{item.name}</Link>
+                  <span className="mx-2 text-amber-600">剩 {item.stock}（阈值 {item.warnThreshold}）</span>
+                  <button
+                    type="button"
+                    className="shrink-0 text-brand disabled:opacity-50"
+                    disabled={restocking === item.productId}
+                    onClick={async () => {
+                      setRestocking(item.productId);
+                      try {
+                        const result = await api<{ stock: number }>(`/api/merchant/concession/products/${item.productId}/restock`, {
+                          method: "POST",
+                          body: JSON.stringify({ quantity: 20 }),
+                        });
+                        setToast(`${item.name} 已补货 20 件，当前库存 ${result.stock}`);
+                        void load();
+                      } catch (err) {
+                        setToast(err instanceof Error ? err.message : "补货失败");
+                      } finally {
+                        setRestocking(null);
+                      }
+                    }}
+                  >
+                    +20
+                  </button>
+                </div>
               ))}
             </Card>
           </div>

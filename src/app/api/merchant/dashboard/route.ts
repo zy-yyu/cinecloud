@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
     const stockAlerts = await prisma.concessionProduct.findMany({ where: { cinemaId, status: 1 } });
     const lowStock = stockAlerts
       .filter((product) => (product.stock ?? 0) <= (product.warnThreshold ?? 0))
-      .map((product) => ({ name: product.name, stock: product.stock, warnThreshold: product.warnThreshold }));
+      .map((product) => ({ productId: product.productId, name: product.name, stock: product.stock, warnThreshold: product.warnThreshold }));
 
     const [pendingWorkOrders, overdueWorkOrders, reviewWorkOrders] = await Promise.all([
       prisma.workOrder.count({ where: { cinemaId, woStatus: { in: [0, 1, 2] } } }),
