@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
     if (order.createTime && Date.now() - order.createTime.getTime() > PICKUP_VALID_MS) throw badRequest("取货码已超过 24 小时有效期");
 
     const updated = await prisma.$executeRaw`
-      UPDATE biz_concession_order SET pickup_status = 1
+      UPDATE biz_concession_order SET pickup_status = 1, pickup_time = NOW()
        WHERE co_id = ${order.coId} AND pickup_status = 0`;
     if (updated === 0) throw badRequest("该取货码已核销，不能重复取货");
 

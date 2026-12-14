@@ -13,6 +13,7 @@ type Order = {
   nickname: string;
   totalAmount: number;
   pickupStatus: number;
+  pickupTime: string | null;
   payStatus: number;
   createTime: string;
   hoursLeft?: number;
@@ -147,6 +148,9 @@ export default function ConcessionOrdersPage() {
                           <span className={`ml-2 text-[11px] ${(order.hoursLeft ?? 0) > 0 ? "text-muted" : "text-rose-600"}`}>
                             {(order.hoursLeft ?? 0) > 0 ? `剩 ${order.hoursLeft} 小时` : "已过期"}
                           </span>
+                        ) : null}
+                        {order.pickupStatus === 1 && order.pickupTime ? (
+                          <span className="ml-2 text-[11px] text-muted">{when(order.pickupTime)} 核销</span>
                         ) : null}
                       </td>
                       <td className="py-2 text-muted">{when(order.createTime)}</td>

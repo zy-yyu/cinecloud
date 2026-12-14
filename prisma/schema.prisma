@@ -386,6 +386,7 @@ model ConcessionOrder {
   totalAmount Decimal? @db.Decimal(10, 2) @map("total_amount")
   payStatus Int? @default(0) @map("pay_status")
   pickupStatus Int? @default(0) @map("pickup_status")
+  pickupTime DateTime? @map("pickup_time")
   createTime DateTime? @default(now()) @map("create_time")
   items ConcessionItem[]
   @@map("biz_concession_order")

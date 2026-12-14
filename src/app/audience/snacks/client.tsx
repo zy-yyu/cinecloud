@@ -12,6 +12,7 @@ type Order = {
   pickupCode: string;
   totalAmount: number;
   pickupStatus: number;
+  pickupTime: string | null;
   payStatus: number;
   createTime: string;
   cinemaName: string;
@@ -84,9 +85,14 @@ export default function SnacksPage() {
                 <p className="text-sm font-semibold">{order.items.map((item) => item.productName).join("、")}</p>
                 <p className="mt-1 text-xs text-muted">{when(order.createTime)} · {order.items.reduce((sum, item) => sum + item.quantity, 0)} 件</p>
               </div>
-              <Badge tone={order.pickupStatus === 1 || order.payStatus === 2 ? "4" : "2"}>
-                {order.pickupStatus === 2 ? "已过期" : order.payStatus === 2 ? "已退款" : order.pickupStatus === 1 ? "已取货" : "待取货"}
-              </Badge>
+              <div className="text-right">
+                <Badge tone={order.pickupStatus === 1 || order.payStatus === 2 ? "4" : "2"}>
+                  {order.pickupStatus === 2 ? "已过期" : order.payStatus === 2 ? "已退款" : order.pickupStatus === 1 ? "已取货" : "待取货"}
+                </Badge>
+                {order.pickupStatus === 1 && order.pickupTime ? (
+                  <p className="mt-1 text-[10px] text-muted">{when(order.pickupTime)} 核销</p>
+                ) : null}
+              </div>
             </div>
 
             {order.pickupStatus === 0 && order.payStatus === 1 ? (

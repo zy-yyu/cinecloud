@@ -99,6 +99,7 @@ export async function GET(req: NextRequest) {
         pickupCode: order.pickupCode,
         totalAmount: Number(order.totalAmount ?? 0),
         pickupStatus: order.pickupStatus,
+        pickupTime: order.pickupTime,
         payStatus: order.payStatus,
         createTime: order.createTime,
         cinemaName: cinemaOf.get(order.cinemaId ?? 0)?.name ?? "",
