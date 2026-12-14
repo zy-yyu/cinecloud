@@ -13,12 +13,20 @@ export async function GET(req: NextRequest) {
       where: {
         status: 1,
         ...(keyword ? { title: { contains: keyword } } : {}),
-        ...(cinemaId ? { screenings: { some: { cinemaId } } } : {}),
+        // 指定影城时：本影城有排片的已上映影片 + 尚未上映的影片都返回
+        ...(cinemaId
+          ? {
+              OR: [
+                { screenings: { some: { cinemaId } } },
+                { releaseDate: { gt: new Date() } },
+              ],
+            }
+          : {}),
       },
       orderBy: [{ score: "desc" }, { filmId: "asc" }],
       select: {
         filmId: true, title: true, poster: true, category: true, duration: true,
-        score: true, actors: true, synopsis: true,
+        score: true, actors: true, synopsis: true, releaseDate: true,
       },
     });
     return ok(list);

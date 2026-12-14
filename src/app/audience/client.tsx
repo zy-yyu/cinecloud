@@ -7,7 +7,7 @@ import { H5Shell } from "@/components/h5";
 import { Empty, ErrorBox, Loading } from "@/components/ui";
 
 type Cinema = { cinemaId: number; name: string; address: string };
-type Film = { filmId: number; title: string; poster: string; category: string; duration: number; score: number; actors: string; synopsis: string };
+type Film = { filmId: number; title: string; poster: string; category: string; duration: number; score: number; actors: string; synopsis: string; releaseDate: string | null };
 
 export default function AudienceHome() {
   const [cinemas, setCinemas] = useState<Cinema[]>([]);
@@ -17,6 +17,8 @@ export default function AudienceHome() {
   const [category, setCategory] = useState("全部");
   const keywordReady = useRef(false);
   const [recent, setRecent] = useState<string[]>([]);
+  const [mode, setMode] = useState<"now" | "coming">("now");
+  const [comingFilms, setComingFilms] = useState<Film[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,7 +27,11 @@ export default function AudienceHome() {
     setError(null);
     try {
       const list = await api<Film[]>("/api/films", { query: { cinemaId: cid ?? undefined, keyword: word || undefined } });
-      setFilms(list);
+      const today = new Date();
+      const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+      const isComing = (film: Film) => Boolean(film.releaseDate && film.releaseDate.slice(0, 10) > todayKey);
+      setFilms(list.filter((film) => !isComing(film)));
+      setComingFilms(list.filter(isComing));
       setCategory("全部");
     } catch (err) {
       setError(err instanceof Error ? err.message : "影讯加载失败");
@@ -82,6 +88,8 @@ export default function AudienceHome() {
   }, [load]);
 
   const session = getSession();
+
+  const visibleFilms = mode === "coming" ? comingFilms : films.filter((film) => category === "全部" || film.category.startsWith(category));
 
   return (
     <H5Shell>
@@ -159,11 +167,29 @@ export default function AudienceHome() {
       </div>
 
       <div className="px-4 py-4">
+        <div className="mb-3 flex gap-2">
+          {[
+            { value: "now" as const, label: "正在热映" },
+            { value: "coming" as const, label: "即将上映" },
+          ].map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              onClick={() => setMode(item.value)}
+              className={`min-h-9 rounded-full px-4 text-xs ${mode === item.value ? "bg-brand text-white" : "bg-white text-muted"}`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
         {loading ? <Loading text="正在加载影讯…" /> : null}
         {error ? <ErrorBox message={error} onRetry={() => load(cinemaId, keyword)} /> : null}
-        {!loading && !error && films.length === 0 ? <Empty title="暂无正在上映的影片" hint="换个关键词或影城试试" /> : null}
+        {!loading && !error && visibleFilms.length === 0 ? (
+          <Empty title={mode === "coming" ? "暂无即将上映的影片" : "暂无正在上映的影片"} hint={mode === "coming" ? "过几天再来看看" : "换个关键词或影城试试"} />
+        ) : null}
 
-        {films.length > 0 ? (
+        {mode === "now" && films.length > 0 ? (
           <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
             {["全部", ...Array.from(new Set(films.map((film) => film.category.split("/")[0])))].map((item) => (
               <button
@@ -179,7 +205,7 @@ export default function AudienceHome() {
         ) : null}
 
         <div className="grid grid-cols-2 gap-3">
-          {films.filter((film) => category === "全部" || film.category.startsWith(category)).map((film) => (
+          {visibleFilms.map((film) => (
             <Link key={film.filmId} href={`/audience/films/${film.filmId}`} className="overflow-hidden rounded-2xl bg-white shadow-sm">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={film.poster} alt={film.title} loading="lazy" decoding="async" className="h-48 w-full object-cover" />

@@ -81,6 +81,16 @@ async function main() {
     films.push(film);
   }
 
+  // 两部落映影片：首页「即将上映」有内容
+  for (const spec of [
+    { title: "星海旅人", category: "科幻/剧情", duration: 132, score: 8.8, director: "林一", actors: "张译 / 周冬雨", synopsis: "一艘失联飞船上的两个人，决定把航线改回家。", poster: "/posters/film-7.svg", releaseDate: dayOffset(21) },
+    { title: "长夜将尽", category: "悬疑/犯罪", duration: 126, score: 8.3, director: "曹保平", actors: "段奕宏 / 倪妮", synopsis: "一起旧案重启，所有人都说自己只是路过。", poster: "/posters/film-8.svg", releaseDate: dayOffset(42) },
+  ]) {
+    const film = await prisma.film.create({ data: { ...spec, status: 1 } });
+    await prisma.filmVersion.createMany({ data: [{ filmId: film.filmId, versionName: "2D", language: "国语", status: 1 }] });
+    films.push(film);
+  }
+
   // ---------- 会员等级与会员 ----------
   const levels = [] as { levelId: number; discountRate: number; pointsRatio: number }[];
   const levelSpecs = [
@@ -139,11 +149,13 @@ async function main() {
   }
 
   // ---------- 场次与场次座位 ----------
+  // 只有已上映的影片才排片，落映影片仅展示在「即将上映」
+  const screeningFilms = films.filter((film) => !film.releaseDate || film.releaseDate.getTime() <= Date.now());
   const screeningIds: { screeningId: number; startTime: Date; endTime: Date; basePrice: number; cinemaId: number; hallId: number; filmId: number }[] = [];
 
   for (let day = 0; day <= 3; day += 1) {
     for (const [hallIndex, hall] of halls.entries()) {
-      const film = films[(day + hallIndex) % films.length];
+      const film = screeningFilms[(day + hallIndex) % screeningFilms.length];
       const startHour = [10, 13, 16, 19, 21][hallIndex % 5];
       const start = dayOffset(day, startHour, 0);
       const end = new Date(start.getTime() + ((film.duration ?? 120) + 15) * 60_000);
