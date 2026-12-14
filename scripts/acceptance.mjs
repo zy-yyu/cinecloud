@@ -296,7 +296,7 @@ check("T39a", "排片落库成功", confirm1.code === 0, `${confirm1.data?.creat
 const confirm2 = await call("/api/merchant/schedule/confirm", { method: "POST", token: merchant.token, body: { cinemaId, slots: [slot] } });
 check("T39", "同影厅重叠场次被拒绝", confirm2.code === 409, confirm2.message);
 
-const settle = await call("/api/admin/settlements/generate", { method: "POST", token: admin.token, body: { cinemaId, periodStart: "2026-01-01", periodEnd: "2026-12-31" } });
+const settle = await call("/api/admin/settlements/generate", { method: "POST", token: admin.token, body: { cinemaId, periodStart: "2026-07-01", periodEnd: "2026-12-31" } });
 const mathOk = settle.code === 0 && Math.abs(settle.data.specialFund - settle.data.boxOffice * 0.05) < 0.01 && Math.abs(settle.data.rateShare - settle.data.boxOffice * 0.44) < 0.01;
 check("T40", "分账比例正确", mathOk, `票房 ¥${settle.data?.boxOffice}`);
 const items = await call(`/api/admin/settlements/${settle.data.setlId}/items`, { token: admin.token });

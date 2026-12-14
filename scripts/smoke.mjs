@@ -145,7 +145,7 @@ const overview = await call("/api/admin/overview", { token: admin.token });
 check("平台概览", overview.code === 0, `影城 ${overview.data?.cinemaCount} 家`);
 const analytics = await call("/api/admin/analytics", { token: admin.token, query: { days: 7 } });
 check("票房分析", analytics.code === 0, `${analytics.data?.daily?.length ?? 0} 天`);
-const settle = await call("/api/admin/settlements/generate", { method: "POST", token: admin.token, body: { cinemaId: merchant.cinemaId, periodStart: "2026-01-01", periodEnd: "2026-12-31" } });
+const settle = await call("/api/admin/settlements/generate", { method: "POST", token: admin.token, body: { cinemaId: merchant.cinemaId, periodStart: "2026-01-01", periodEnd: "2026-06-30" } });
 check("结算生成", settle.code === 0, `净额 ¥${settle.data?.netAmount}`);
 const params = await call("/api/admin/system/params", { token: admin.token });
 check("业务参数", params.code === 0, `${params.data?.length ?? 0} 条`);

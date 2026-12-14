@@ -19,9 +19,9 @@ export default function ForgotPage() {
   async function sendCode() {
     setLoading(true);
     try {
-      const result = await api<{ code: string }>("/api/auth/code", { method: "POST", body: JSON.stringify({ phone }) });
+      const result = await api<{ code?: string; expiresIn: number }>("/api/auth/code", { method: "POST", body: JSON.stringify({ phone }) });
       setSent(true);
-      setToast(`演示环境验证码：${result.code}（5 分钟内有效）`);
+      setToast(result.code ? `演示环境验证码：${result.code}（5 分钟内有效）` : "验证码已发送，请查收短信（5 分钟内有效）");
     } catch (err) {
       setToast(err instanceof Error ? err.message : "发送失败");
     } finally {

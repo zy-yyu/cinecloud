@@ -19,6 +19,20 @@ export async function POST(req: NextRequest) {
     const start = new Date(`${body.periodStart}T00:00:00`);
     const end = new Date(`${body.periodEnd}T23:59:59`);
 
+    // 同一影城 + 同一周期只能有一张结算单；周期列是 date 类型，用 ISO 日期比较以避开时区差异
+    const periodStartKey = start.toISOString().slice(0, 10);
+    const periodEndKey = end.toISOString().slice(0, 10);
+    const existing = (
+      await prisma.settlement.findMany({ where: { cinemaId }, select: { setlId: true, periodStart: true, periodEnd: true } })
+    ).find(
+      (row) =>
+        row.periodStart?.toISOString().slice(0, 10) === periodStartKey &&
+        row.periodEnd?.toISOString().slice(0, 10) === periodEndKey,
+    );
+    if (existing) {
+      throw badRequest(`${cinema.name} 在 ${body.periodStart} 至 ${body.periodEnd} 已生成结算单（#${existing.setlId}），不能重复生成`);
+    }
+
     const orders = await prisma.ticketOrder.findMany({
       where: { cinemaId, payStatus: 1, orderStatus: 2, createTime: { gte: start, lte: end } },
       select: { payableAmount: true },
@@ -60,6 +74,12 @@ export async function POST(req: NextRequest) {
         data: result.items.map((item) => ({ setlId: settlement.setlId, itemName: item.itemName, formula: item.formula, amount: item.amount })),
       });
       return settlement;
+    }).catch((err: unknown) => {
+      // 并发生成由 biz_settlement(cinema_id, period_start, period_end) 唯一约束兜底
+      if (typeof err === "object" && err !== null && (err as { code?: string }).code === "P2002") {
+        throw badRequest("该影城该周期已生成结算单，不能重复生成");
+      }
+      throw err;
     });
 
     return ok({

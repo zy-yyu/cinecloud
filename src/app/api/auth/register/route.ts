@@ -43,6 +43,12 @@ export async function POST(req: NextRequest) {
         data: { userId: created.userId, userName: nickname, module: "auth", action: "注册", ip: "", result: 1 },
       });
       return created;
+    }).catch((err: unknown) => {
+      // 并发注册由 sys_user.username / biz_member.phone 唯一约束兜底
+      if (typeof err === "object" && err !== null && (err as { code?: string }).code === "P2002") {
+        throw conflict("该手机号已注册，请直接登录");
+      }
+      throw err;
     });
 
     const token = issueToken({ userId: user.userId, userType: 1, cinemaId: null });

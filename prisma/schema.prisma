@@ -151,7 +151,7 @@ model PricingRule {
 
 model TicketOrder {
   orderId Int @id @default(autoincrement()) @map("order_id")
-  orderNo String @db.VarChar(32) @map("order_no")
+  orderNo String @unique @db.VarChar(32) @map("order_no")
   memberId Int? @map("member_id")
   cinemaId Int? @map("cinema_id")
   screeningId Int? @map("screening_id")
@@ -202,7 +202,7 @@ model Payment {
 
 model Ticket {
   ticketId Int @id @default(autoincrement()) @map("ticket_id")
-  ticketNo String @db.VarChar(40) @map("ticket_no")
+  ticketNo String @unique @db.VarChar(40) @map("ticket_no")
   orderId Int @map("order_id")
   orderNo String? @db.VarChar(32) @map("order_no")
   screeningId Int? @map("screening_id")
@@ -286,7 +286,7 @@ model MemberLevel {
 
 model Member {
   memberId Int @id @default(autoincrement()) @map("member_id")
-  phone String @db.VarChar(20) @map("phone")
+  phone String @unique @db.VarChar(20) @map("phone")
   nickname String? @db.VarChar(32) @map("nickname")
   avatar String? @db.VarChar(200) @map("avatar")
   levelId Int? @default(1) @map("level_id")
@@ -419,6 +419,7 @@ model Settlement {
   payStatus Int? @default(0) @map("pay_status")
   createTime DateTime? @default(now()) @map("create_time")
   items SettlementItem[]
+  @@unique([cinemaId, periodStart, periodEnd], name: "uk_settlement_period")
   @@map("biz_settlement")
 }
 
@@ -510,7 +511,7 @@ model Payroll {
 
 model SysUser {
   userId Int @id @default(autoincrement()) @map("user_id")
-  username String @db.VarChar(32) @map("username")
+  username String @unique @db.VarChar(32) @map("username")
   password String @db.VarChar(64) @map("password")
   realName String? @db.VarChar(32) @map("real_name")
   phone String? @db.VarChar(20) @map("phone")

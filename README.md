@@ -111,6 +111,7 @@ scripts/             smoke / acceptance / concurrency / check-data / shots
 
 - 统一响应 `{code, message, data}`，`code !== 0` 即业务失败。
 - 鉴权用请求头 `X-Token`；观众与员工接口只认令牌里的用户 ID。
+- 演示环境找回密码验证码直接返回在响应里；`.env` 设 `DEMO_RETURN_CODE="0"` 可关闭（正式环境建议关闭）。
 - 金额一律服务端计算，单位为元、两位小数；时间格式 `yyyy-MM-dd HH:mm:ss`。
 - 座位、库存、积分、工单、核验全部用「带条件的 UPDATE + 影响行数判定」，不先查再改。
 - 业务规则抽成 `src/lib/rules` 下的纯函数（定价、退改签、票码、分账、评价），可脱离数据库单测，rules 目录行覆盖率 100%。

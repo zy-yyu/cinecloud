@@ -94,6 +94,12 @@ export async function POST(req: NextRequest) {
       }
 
       return created;
+    }).catch((err: unknown) => {
+      // 订单号唯一约束兜底：并发撞号时让用户重新提交，不返回 500
+      if (typeof err === "object" && err !== null && (err as { code?: string }).code === "P2002") {
+        throw badRequest("下单人数较多，请重新提交");
+      }
+      throw err;
     });
 
     return ok({
