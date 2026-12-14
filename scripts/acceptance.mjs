@@ -89,6 +89,16 @@ const films = await call("/api/films", { query: { cinemaId } });
 const scores = films.data.map((f) => Number(f.score));
 check("T07", "影讯按评分倒序", films.data.length >= 6 && scores.every((s, i) => i === 0 || scores[i - 1] >= s));
 
+const wantFilm = films.data[0];
+const wantOn = await call("/api/member/want-watch", { method: "POST", token: audience.token, body: { filmId: wantFilm.filmId } });
+const wantList = await call("/api/member/want-watch", { token: audience.token });
+const wantOff = await call("/api/member/want-watch", { method: "POST", token: audience.token, body: { filmId: wantFilm.filmId } });
+check(
+  "T57",
+  "想看切换并在列表体现",
+  wantOn.code === 0 && wantOn.data.wanted === true && wantList.data.list.some((film) => film.filmId === wantFilm.filmId) && wantOff.data.wanted === false,
+);
+
 const future = await findScreening(13, localDate(1));
 check("T08", "余票 = 总座 − 已售", Boolean(future) && Number(future.screening.remain) === Number(future.screening.totalSeat) - Number(future.screening.soldCount));
 

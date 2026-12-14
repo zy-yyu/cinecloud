@@ -27,6 +27,7 @@ export default function MemberPage() {
   const [toast, setToast] = useState<string | null>(null);
   const [recharge, setRecharge] = useState(100);
   const [pwd, setPwd] = useState({ old: "", next: "", confirm: "" });
+  const [wantList, setWantList] = useState<{ filmId: number; title: string; poster: string; releaseDate: string | null }[]>([]);
   const [messages, setMessages] = useState<{ messageId: number; msgType: number; title: string; content: string; readStatus: number; createTime: string }[]>([]);
   const [unread, setUnread] = useState(0);
   const [pointLogs, setPointLogs] = useState<{ points: number; changeType: number; remark: string; createTime: string }[]>([]);
@@ -42,6 +43,8 @@ export default function MemberPage() {
     try {
       const data = await api<Profile>("/api/member/profile");
       const now = Date.now();
+      const wants = await api<{ list: typeof wantList }>("/api/member/want-watch");
+      setWantList(wants.list);
       const inbox = await api<{ unread: number; list: typeof messages }>("/api/member/messages");
       setMessages(inbox.list);
       setUnread(inbox.unread);
@@ -186,6 +189,22 @@ export default function MemberPage() {
                 </div>
               </div>
             </div>
+
+            <Card className="space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-semibold">我的想看</p>
+                <Link href="/audience" className="text-xs text-brand">去影讯</Link>
+              </div>
+              {wantList.length === 0 ? <p className="text-xs text-muted">还没有想看的影片</p> : null}
+              {wantList.map((film) => (
+                <Link key={film.filmId} href={`/audience/films/${film.filmId}`} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2 text-xs">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={film.poster} alt={film.title} className="h-12 w-9 rounded object-cover" />
+                  <span className="flex-1">{film.title}</span>
+                  <span className="text-muted">{film.releaseDate ? film.releaseDate.slice(0, 10) : "已上映"}</span>
+                </Link>
+              ))}
+            </Card>
 
             <Card className="space-y-2">
               <div className="flex items-center justify-between">

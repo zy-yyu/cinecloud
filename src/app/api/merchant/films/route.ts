@@ -9,6 +9,8 @@ export async function GET(req: NextRequest) {
   return withApi(async () => {
     await requireRole(req, 2, 9);
     const list = await prisma.film.findMany({ orderBy: [{ status: "desc" }, { score: "desc" }] });
+    const wants = await prisma.wantWatch.groupBy({ by: ["filmId"], _count: { _all: true } });
+    const wantOf = new Map(wants.map((row) => [row.filmId, row._count._all]));
     return ok(
       list.map((film) => ({
         filmId: film.filmId,
@@ -20,6 +22,8 @@ export async function GET(req: NextRequest) {
         actors: film.actors,
         poster: film.poster,
         status: film.status,
+        releaseDate: film.releaseDate,
+        wantCount: wantOf.get(film.filmId) ?? 0,
       })),
     );
   });

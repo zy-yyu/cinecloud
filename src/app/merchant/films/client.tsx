@@ -16,6 +16,8 @@ type Film = {
   actors: string;
   poster: string;
   status: number;
+  releaseDate: string | null;
+  wantCount: number;
 };
 
 const empty = { title: "", category: "剧情", duration: 120, score: 8, director: "", actors: "", synopsis: "", poster: "" };
@@ -133,6 +135,8 @@ export default function FilmsPage() {
                     <th className="py-2">片长</th>
                     <th className="py-2">评分</th>
                     <th className="py-2">导演</th>
+                    <th className="py-2">上映日期</th>
+                    <th className="py-2">想看</th>
                     <th className="py-2">状态</th>
                     <th className="py-2">操作</th>
                   </tr>
@@ -145,7 +149,13 @@ export default function FilmsPage() {
                       <td className="py-2">{film.duration} 分钟</td>
                       <td className="py-2 font-mono">{film.score.toFixed(1)}</td>
                       <td className="py-2 text-muted">{film.director || "-"}</td>
-                      <td className="py-2"><Badge tone={film.status === 1 ? "2" : "4"}>{film.status === 1 ? "上映中" : "已下线"}</Badge></td>
+                      <td className="py-2 text-muted">{film.releaseDate ? film.releaseDate.slice(0, 10) : "-"}</td>
+                      <td className="py-2 font-mono">{film.wantCount} 人</td>
+                      <td className="py-2">
+                        <Badge tone={film.status === 1 ? "2" : "4"}>
+                          {film.status === 1 ? (film.releaseDate && new Date(film.releaseDate) > new Date() ? "即将上映" : "上映中") : "已下线"}
+                        </Badge>
+                      </td>
                       <td className="py-2">
                         <button type="button" className="text-brand" onClick={() => toggle(film)}>
                           {film.status === 1 ? "下线" : "上线"}

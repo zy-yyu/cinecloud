@@ -11,13 +11,27 @@ export async function GET(req: NextRequest) {
     const payload = await requireRole(req, 1);
     const member = await memberOf(payload);
     const filmId = queryInt(req, "filmId");
-    if (!filmId) throw badRequest("filmId 不能为空");
+
+    // 不传 filmId 时返回「我的想看」影片列表
+    if (!filmId) {
+      const rows = await prisma.wantWatch.findMany({ where: { memberId: member.memberId }, orderBy: { createTime: "desc" } });
+      const films = await prisma.film.findMany({ where: { filmId: { in: rows.map((row) => row.filmId) } } });
+      const filmOf = new Map(films.map((film) => [film.filmId, film]));
+      return ok({
+        list: rows
+          .map((row) => filmOf.get(row.filmId))
+          .filter((film): film is NonNullable<typeof film> => Boolean(film))
+          .map((film) => ({ filmId: film.filmId, title: film.title, poster: film.poster, releaseDate: film.releaseDate })),
+        wanted: false,
+        wantCount: 0,
+      });
+    }
 
     const [row, wantCount] = await Promise.all([
       prisma.wantWatch.findUnique({ where: { filmId_memberId: { filmId, memberId: member.memberId } } }),
       prisma.wantWatch.count({ where: { filmId } }),
     ]);
-    return ok({ wanted: Boolean(row), wantCount });
+    return ok({ list: [], wanted: Boolean(row), wantCount });
   });
 }
 
