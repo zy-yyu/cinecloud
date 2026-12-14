@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/api/auth";
 import { withApi, ok, badRequest, conflict, notFound } from "@/lib/api/result";
 import { readJson, queryInt, formatDateTime } from "@/lib/api/http";
 import { memberOf } from "@/lib/api/member";
+import { sweepExpired } from "@/lib/sweep";
 import { quote } from "@/lib/rules/pricing";
 import { orderNo as makeOrderNo } from "@/lib/rules/ticket";
 
@@ -111,6 +112,9 @@ export async function GET(req: NextRequest) {
     const payload = await requireRole(req, 1);
     const member = await memberOf(payload);
     const status = queryInt(req, "status");
+
+    // 列表页读取前顺带清理超时未支付订单，避免倒计时归零后状态还是「待支付」
+    await sweepExpired();
 
     const list = await prisma.ticketOrder.findMany({
       where: { memberId: member.memberId, ...(status !== undefined ? { orderStatus: status } : {}) },

@@ -25,8 +25,8 @@ export default function AftersalePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       setData(await api<Aftersale>("/api/merchant/aftersale", { query: { cinemaId, from: from || undefined, to: to || undefined } }));
@@ -45,7 +45,8 @@ export default function AftersalePage() {
     if (!window.confirm(pass ? "确认通过该退票？将立即退款并作废电子票。" : "确认驳回该退票？订单会保持已出票。")) return;
     try {
       await api(`/api/merchant/refunds/${refundId}/audit`, { method: "POST", body: JSON.stringify({ pass }) });
-      void load();
+      setData((current) => (current ? { ...current, refunds: current.refunds.map((row) => (row.refundId === refundId ? { ...row, auditStatus: pass ? 1 : 2 } : row)) } : current));
+      void load(true);
     } catch (err) {
       window.alert(err instanceof Error ? err.message : "操作失败");
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, when, yuan } from "@/lib/client";
 import { H5Shell, H5Header } from "@/components/h5";
@@ -40,6 +40,7 @@ export default function OrdersPage() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [now, setNow] = useState(0);
+  const refreshedOrders = useRef<Set<string>>(new Set());
 
   const load = useCallback(async (value: string) => {
     setLoading(true);
@@ -74,6 +75,18 @@ export default function OrdersPage() {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
+
+  // 锁座倒计时归零后自动拉一次订单，状态不会停在「待支付」
+  useEffect(() => {
+    if (now === 0) return;
+    const expired = rows
+      .filter((row) => row.order.orderStatus === 0 && row.order.lockExpireTime && new Date(row.order.lockExpireTime).getTime() <= now)
+      .map((row) => row.order.orderNo)
+      .filter((orderNo) => !refreshedOrders.current.has(orderNo));
+    if (expired.length === 0) return;
+    for (const orderNo of expired) refreshedOrders.current.add(orderNo);
+    void load(status);
+  }, [now, rows, status, load]);
 
   // 切回页面或每 30 秒刷新一次，支付/退票后状态不会停在旧值
   useEffect(() => {
