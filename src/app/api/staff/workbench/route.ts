@@ -12,8 +12,19 @@ export async function GET(req: NextRequest) {
     if (!empId) throw notFound("缺少员工编号");
     await assertSelfEmployee(payload, empId);
 
+    const employee = await prisma.employee.findUnique({ where: { empId } });
+    if (!employee) throw notFound("员工档案不存在");
+
+    // 本人工单 + 本影城未分配的待接单/超时工单（共享池）；接单后 assigneeId 会落到本人
+    const where = employee.cinemaId
+      ? {
+          cinemaId: employee.cinemaId,
+          OR: [{ assigneeId: empId }, { assigneeId: null, woStatus: { in: [0, 3] } }],
+        }
+      : { assigneeId: empId };
+
     const [orders, shifts, attendance] = await Promise.all([
-      prisma.workOrder.findMany({ where: { assigneeId: empId }, orderBy: { createTime: "desc" } }),
+      prisma.workOrder.findMany({ where, orderBy: { createTime: "desc" } }),
       prisma.shift.findMany({ where: { empId }, orderBy: { workDate: "desc" }, take: 7 }),
       prisma.attendance.findMany({ where: { empId }, orderBy: { workDate: "desc" }, take: 7 }),
     ]);

@@ -285,6 +285,22 @@ if (low) {
   check("T63", "已取货的卖品订单不能退款", refundPicked.code === 400, refundPicked.message);
 }
 
+console.log("== 自动补货工单共享池 ==");
+{
+  const staffMe = await call("/api/staff/me", { token: staff.token });
+  const staffBench = await call("/api/staff/workbench", { token: staff.token, query: { empId: staffMe.data?.empId } });
+  const autoOrder = (staffBench.data?.orders ?? []).find((order) => String(order.title ?? "").startsWith("补货：") && order.woStatus === 0);
+  const acceptAuto = autoOrder ? await call(`/api/staff/work-orders/${autoOrder.woId}/accept`, { method: "POST", token: staff.token }) : null;
+  const afterList = await call("/api/merchant/work-orders", { token: merchant.token, query: { cinemaId: merchant.cinemaId, status: 1, pageSize: 50 } });
+  const mine = (afterList.data?.list ?? []).find((order) => order.woId === autoOrder?.woId);
+  check(
+    "T70",
+    "自动补货工单进入共享池并可被员工接单",
+    Boolean(autoOrder) && acceptAuto?.code === 0 && mine?.assignee === staffMe.data?.name && mine?.woStatus === 1,
+    autoOrder?.title,
+  );
+}
+
 console.log("== M5 运营端与后台 ==");
 const dashboard = await call("/api/merchant/dashboard", { token: merchant.token, query: { cinemaId: merchant.cinemaId } });
 check("T38", "销控看板字段齐全", dashboard.code === 0 && ["todayScreenings", "occupancy", "boxOffice", "screenings", "hourly"].every((k) => k in dashboard.data));
