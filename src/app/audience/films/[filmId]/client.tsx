@@ -7,7 +7,7 @@ import { api, when, yuan } from "@/lib/client";
 import { H5Shell, H5Header } from "@/components/h5";
 import { Empty, ErrorBox, Loading } from "@/components/ui";
 
-type Film = { filmId: number; title: string; poster: string; category: string; duration: number; score: number; director: string; actors: string; synopsis: string };
+type Film = { filmId: number; title: string; poster: string; category: string; duration: number; score: number; director: string; actors: string; synopsis: string; releaseDate: string | null };
 type Screening = { screeningId: number; startTime: string; endTime: string; versionName: string; basePrice: number; totalSeat: number; soldCount: number; remain: number; cinemaId: number; hallId: number };
 
 const dayOptions = Array.from({ length: 4 }, (_, index) => {
@@ -28,6 +28,7 @@ export default function FilmDetailPage() {
   const [date, setDate] = useState(dayOptions[0].value);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [upcoming, setUpcoming] = useState(false);
 
   const loadScreenings = useCallback(async (day: string) => {
     setLoading(true);
@@ -45,7 +46,12 @@ export default function FilmDetailPage() {
 
   useEffect(() => {
     api<Film>(`/api/films/${filmId}`)
-      .then(setFilm)
+      .then((data) => {
+        setFilm(data);
+        const today = new Date();
+        const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+        setUpcoming(Boolean(data.releaseDate && data.releaseDate.slice(0, 10) > todayKey));
+      })
       .catch((err) => setError(err instanceof Error ? err.message : "影片加载失败"));
     void loadScreenings(date);
   }, [filmId, date, loadScreenings]);
@@ -70,6 +76,16 @@ export default function FilmDetailPage() {
 
       {film ? <p className="px-4 py-3 text-sm leading-6 text-muted">{film.synopsis}</p> : null}
 
+      {upcoming ? (
+        <div className="px-4 pb-3">
+          <div className="rounded-2xl bg-brand-soft p-4 text-center">
+            <p className="text-sm font-semibold text-brand">定档 {film?.releaseDate?.slice(0, 10)}</p>
+            <p className="mt-1 text-xs text-brand/80">影片尚未上映，敬请期待</p>
+          </div>
+        </div>
+      ) : null}
+
+      {upcoming ? null : (
       <div className="flex gap-2 overflow-x-auto px-4 pb-3">
         {dayOptions.map((option) => (
           <button
@@ -85,13 +101,14 @@ export default function FilmDetailPage() {
           </button>
         ))}
       </div>
+      )}
 
       <div className="space-y-3 px-4 pb-6">
-        {loading ? <Loading text="正在查询场次…" /> : null}
+        {upcoming ? null : loading ? <Loading text="正在查询场次…" /> : null}
         {error ? <ErrorBox message={error} onRetry={() => loadScreenings(date)} /> : null}
-        {!loading && !error && screenings.length === 0 ? <Empty title="当天暂无场次" hint="换个日期看看" /> : null}
+        {!upcoming && !loading && !error && screenings.length === 0 ? <Empty title="当天暂无场次" hint="换个日期看看" /> : null}
 
-        {screenings.map((item) => {
+        {(upcoming ? [] : screenings).map((item) => {
           const soldOut = item.remain <= 0;
           const tight = !soldOut && item.remain <= 10;
           const card = (
