@@ -14,7 +14,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ orderNo: st
 
     const order = await prisma.ticketOrder.findFirst({
       where: { orderNo, memberId: member.memberId },
-      include: { items: true, tickets: true, screening: { include: { film: true, hall: true } } },
+      include: { items: true, tickets: true, screening: { include: { film: true, hall: true, cinema: true } } },
     });
     if (!order) throw notFound("订单不存在");
 
@@ -48,6 +48,9 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ orderNo: st
       })),
       filmTitle: order.screening?.film.title ?? "",
       hallName: order.screening?.hall.hallName ?? "",
+      cinemaName: order.screening?.cinema.name ?? "",
+      cinemaAddress: order.screening?.cinema.address ?? "",
+      cinemaPhone: order.screening?.cinema.contactPhone ?? "",
       startTime: order.screening?.startTime ?? null,
       versionName: order.screening?.versionName ?? "",
     });

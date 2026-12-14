@@ -43,6 +43,8 @@ export default function MerchantOrdersPage() {
   const [channel, setChannel] = useState<string | undefined>(undefined);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [filmId, setFilmId] = useState<number | undefined>(undefined);
+  const [films, setFilms] = useState<{ filmId: number; title: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,16 +53,18 @@ export default function MerchantOrdersPage() {
     setLoading(true);
     setError(null);
     try {
-      setOrders(await api<Order[]>("/api/merchant/orders", { query: { cinemaId, status, channel, from: from || undefined, to: to || undefined } }));
+      setOrders(await api<Order[]>("/api/merchant/orders", { query: { cinemaId, status, channel, filmId, from: from || undefined, to: to || undefined } }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "订单加载失败");
     } finally {
       setLoading(false);
     }
-  }, [cinemaId, status, channel, from, to]);
+  }, [cinemaId, status, channel, filmId, from, to]);
 
   useEffect(() => {
-    if (session) void load();
+    if (!session) return;
+    void load();
+    api<{ filmId: number; title: string }[]>("/api/merchant/films").then(setFilms).catch(() => setFilms([]));
   }, [session, load]);
 
   // 值班时每 30 秒刷新
@@ -105,6 +109,16 @@ export default function MerchantOrdersPage() {
             </button>
           ))}
           <span className="mx-1 h-5 w-px bg-line" />
+          <select
+            className="min-h-9 rounded-xl border border-line px-2 text-xs"
+            value={filmId ?? ""}
+            onChange={(event) => setFilmId(event.target.value ? Number(event.target.value) : undefined)}
+          >
+            <option value="">全部影片</option>
+            {films.map((film) => (
+              <option key={film.filmId} value={film.filmId}>{film.title}</option>
+            ))}
+          </select>
           <input type="date" className="min-h-9 rounded-xl border border-line px-2 text-xs" value={from} onChange={(event) => setFrom(event.target.value)} />
           <span className="text-xs text-muted">至</span>
           <input type="date" className="min-h-9 rounded-xl border border-line px-2 text-xs" value={to} onChange={(event) => setTo(event.target.value)} />

@@ -13,6 +13,9 @@ type OrderDetail = {
   tickets: Ticket[];
   filmTitle: string;
   hallName: string;
+  cinemaName: string;
+  cinemaAddress: string;
+  cinemaPhone: string;
   startTime: string;
   versionName: string;
 };
@@ -120,6 +123,17 @@ export default function TicketPage() {
               <div>
                 <p className="text-base font-semibold">{data.filmTitle}</p>
                 <p className="mt-1 text-xs text-muted">{data.hallName} · {data.versionName} · {when(data.startTime)}</p>
+                {data.cinemaName ? (
+                  <p className="mt-1 text-xs text-muted">
+                    {data.cinemaName} · {data.cinemaAddress}
+                    {data.cinemaPhone ? (
+                      <>
+                        {" · "}
+                        <a href={`tel:${data.cinemaPhone}`} className="text-brand underline">{data.cinemaPhone}</a>
+                      </>
+                    ) : null}
+                  </p>
+                ) : null}
               </div>
               <Badge tone={data.order.orderStatus}>{data.order.orderStatus === 2 ? "已出票" : data.order.orderStatus === 4 ? "已退款" : "待支付"}</Badge>
             </div>
