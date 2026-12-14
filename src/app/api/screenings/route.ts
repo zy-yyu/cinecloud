@@ -22,12 +22,14 @@ export async function GET(req: NextRequest) {
       select: {
         screeningId: true, startTime: true, endTime: true, versionName: true,
         basePrice: true, totalSeat: true, soldCount: true, cinemaId: true, hallId: true,
+        hall: { select: { hallName: true } },
       },
     });
 
     return ok(
-      list.map((item) => ({
+      list.map(({ hall, ...item }) => ({
         ...item,
+        hallName: hall?.hallName ?? "",
         basePrice: Number(item.basePrice),
         remain: (item.totalSeat ?? 0) - (item.soldCount ?? 0),
       })),

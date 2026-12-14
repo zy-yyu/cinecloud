@@ -8,7 +8,7 @@ import { H5Shell, H5Header } from "@/components/h5";
 import { Empty, ErrorBox, Loading } from "@/components/ui";
 
 type Film = { filmId: number; title: string; poster: string; category: string; duration: number; score: number; director: string; actors: string; synopsis: string; releaseDate: string | null; wantCount: number };
-type Screening = { screeningId: number; startTime: string; endTime: string; versionName: string; basePrice: number; totalSeat: number; soldCount: number; remain: number; cinemaId: number; hallId: number };
+type Screening = { screeningId: number; startTime: string; endTime: string; versionName: string; basePrice: number; totalSeat: number; soldCount: number; remain: number; cinemaId: number; hallId: number; hallName: string };
 
 const dayOptions = Array.from({ length: 4 }, (_, index) => {
   const date = new Date();
@@ -147,36 +147,47 @@ export default function FilmDetailPage() {
         {error ? <ErrorBox message={error} onRetry={() => loadScreenings(date)} /> : null}
         {!upcoming && !loading && !error && screenings.length === 0 ? <Empty title="当天暂无场次" hint="换个日期看看" /> : null}
 
-        {(upcoming ? [] : screenings).map((item) => {
-          const soldOut = item.remain <= 0;
-          const tight = !soldOut && item.remain <= 10;
-          const card = (
-            <>
-              <div>
-                <p className="font-mono text-lg font-semibold">{when(item.startTime).slice(-5)}</p>
-                <p className="mt-1 flex items-center gap-2 text-xs text-muted">
-                  <span>{item.versionName} · 余票 {item.remain}</span>
-                  {soldOut ? <span className="rounded-full bg-rose-50 px-2 py-0.5 text-rose-600">满场</span> : null}
-                  {tight ? <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">余票紧张</span> : null}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="font-mono text-base font-semibold text-brand">¥{yuan(item.basePrice)}</p>
-                <p className="mt-1 text-xs text-muted">{soldOut ? "已售罄" : "起"}</p>
-              </div>
-            </>
-          );
+        {Object.entries(
+          (upcoming ? [] : screenings).reduce<Record<string, Screening[]>>((groups, item) => {
+            const key = item.hallName || "影厅";
+            groups[key] = [...(groups[key] ?? []), item];
+            return groups;
+          }, {}),
+        ).map(([hallName, list]) => (
+          <div key={hallName} className="space-y-2">
+            <p className="px-1 text-xs text-muted">{hallName}</p>
+            {list.map((item) => {
+              const soldOut = item.remain <= 0;
+              const tight = !soldOut && item.remain <= 10;
+              const card = (
+                <>
+                  <div>
+                    <p className="font-mono text-lg font-semibold">{when(item.startTime).slice(-5)}</p>
+                    <p className="mt-1 flex items-center gap-2 text-xs text-muted">
+                      <span>{item.versionName} · 余票 {item.remain}</span>
+                      {soldOut ? <span className="rounded-full bg-rose-50 px-2 py-0.5 text-rose-600">满场</span> : null}
+                      {tight ? <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">余票紧张</span> : null}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-mono text-base font-semibold text-brand">¥{yuan(item.basePrice)}</p>
+                    <p className="mt-1 text-xs text-muted">{soldOut ? "已售罄" : "起"}</p>
+                  </div>
+                </>
+              );
 
-          return soldOut ? (
-            <div key={item.screeningId} aria-disabled className="flex items-center justify-between rounded-2xl bg-white p-4 opacity-50 shadow-sm">
-              {card}
-            </div>
-          ) : (
-            <Link key={item.screeningId} href={`/audience/screenings/${item.screeningId}`} className="flex items-center justify-between rounded-2xl bg-white p-4 shadow-sm">
-              {card}
-            </Link>
-          );
-        })}
+              return soldOut ? (
+                <div key={item.screeningId} aria-disabled className="flex items-center justify-between rounded-2xl bg-white p-4 opacity-50 shadow-sm">
+                  {card}
+                </div>
+              ) : (
+                <Link key={item.screeningId} href={`/audience/screenings/${item.screeningId}`} className="flex items-center justify-between rounded-2xl bg-white p-4 shadow-sm">
+                  {card}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </div>
     </H5Shell>
   );

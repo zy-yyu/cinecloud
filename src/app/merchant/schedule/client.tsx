@@ -29,6 +29,12 @@ type Draft = {
 };
 
 
+const quickDates = [0, 1, 2].map((offset) => {
+  const target = new Date();
+  target.setDate(target.getDate() + offset);
+  return { offset, value: localDate(target) };
+});
+
 export default function SchedulePage() {
   const session = useSessionGuard("/merchant/login", [2, 9]);
   const cinemaId = session?.cinemaId ?? 1;
@@ -133,6 +139,16 @@ export default function SchedulePage() {
       <div className="space-y-4">
         <Card className="flex flex-wrap items-center gap-3">
           <input type="date" className="min-h-11 rounded-xl border border-line px-3 text-sm" value={date} onChange={(event) => setDate(event.target.value)} />
+          {quickDates.map((item) => (
+            <button
+              key={item.offset}
+              type="button"
+              onClick={() => setDate(item.value)}
+              className={`min-h-9 rounded-xl px-3 text-xs ${date === item.value ? "bg-brand text-white" : "bg-surface text-muted"}`}
+            >
+              {item.offset === 0 ? "今天" : item.offset === 1 ? "明天" : "后天"}
+            </button>
+          ))}
           <Button variant="ghost" onClick={load}>刷新</Button>
           <Button onClick={generate}>生成智能排片草案</Button>
           <select
