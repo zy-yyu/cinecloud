@@ -86,7 +86,7 @@ export default function CheckoutPage() {
         setOrderNo(current);
       }
       await api(`/api/orders/${current}/pay`, { method: "POST", body: JSON.stringify({ payChannel: channel }) });
-      router.push(`/audience/tickets/${current}`);
+      router.push(`/audience/tickets/${current}?paid=1`);
     } catch (err) {
       const message = err instanceof Error ? err.message : "支付失败";
       setToast(message.includes("余额") ? `${message}，可切换到微信或支付宝再试` : message);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import QRCode from "qrcode";
 import { api, when, yuan } from "@/lib/client";
 import { H5Shell, H5Header } from "@/components/h5";
@@ -22,6 +22,8 @@ type RefundPreview = { allowed: boolean; hoursBefore: number; feeRate: number; r
 export default function TicketPage() {
   const params = useParams<{ orderNo: string }>();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const justPaid = searchParams.get("paid") === "1";
   const orderNo = params.orderNo;
 
   const [data, setData] = useState<OrderDetail | null>(null);
@@ -103,6 +105,10 @@ export default function TicketPage() {
   return (
     <H5Shell nav={false}>
       <H5Header title="电子票" back="/audience/orders" />
+
+      {justPaid ? (
+        <div className="mx-4 mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-700">支付成功，电子票已生成，凭二维码入场</div>
+      ) : null}
 
       {loading ? <div className="p-4"><Loading text="正在出票…" /></div> : null}
       {error ? <div className="p-4"><ErrorBox message={error} onRetry={load} /></div> : null}

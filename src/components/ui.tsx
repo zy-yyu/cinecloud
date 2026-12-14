@@ -139,15 +139,28 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
   );
 }
 
-export function Toast({ message, tone = "success" }: { message: string | null; tone?: "success" | "error" }) {
+export function Toast({
+  message,
+  tone = "success",
+  action,
+}: {
+  message: string | null;
+  tone?: "success" | "error";
+  action?: { label: string; onClick: () => void };
+}) {
   if (!message) return null;
   return (
     <div
-      className={`fixed left-1/2 top-4 z-50 -translate-x-1/2 rounded-xl px-4 py-2 text-sm text-white shadow-lg ${
+      className={`fixed left-1/2 top-4 z-50 flex -translate-x-1/2 items-center gap-3 rounded-xl px-4 py-2 text-sm text-white shadow-lg ${
         tone === "success" ? "bg-emerald-600" : "bg-rose-600"
       }`}
     >
-      {message}
+      <span>{message}</span>
+      {action ? (
+        <button type="button" className="rounded-lg bg-white/20 px-2 py-0.5 text-xs" onClick={action.onClick}>
+          {action.label}
+        </button>
+      ) : null}
     </div>
   );
 }

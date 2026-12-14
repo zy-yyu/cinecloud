@@ -169,7 +169,21 @@ export default function WorkOrdersPage() {
         ) : null}
       </div>
 
-      <Toast message={toast} />
+      <Toast
+        message={toast}
+        action={
+          toast?.includes("待审核")
+            ? {
+                label: "查看",
+                onClick: () => {
+                  setStatus(2);
+                  setPage(1);
+                  setToast(null);
+                },
+              }
+            : undefined
+        }
+      />
     </PcShell>
   );
 }
